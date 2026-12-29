@@ -1,0 +1,145 @@
+const Sound = (() => {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  let ac, sfx, air, drums, echo, hiss, on = true, asked = 0, clip; const ear = { x: 0, z: 0, yaw: 0 };
+  const apple = /iP(ad|hone|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
+  function silence() {
+    const n = 8000, b = new Uint8Array(44 + n).fill(128), v = new DataView(b.buffer), word = (at, w) => { for (let i = 0; i < w.length; i++) b[at + i] = w.charCodeAt(i); };
+    word(0, 'RIFF'); v.setUint32(4, 36 + n, true); word(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, n, true); v.setUint32(28, n, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); word(36, 'data'); v.setUint32(40, n, true);
+    let s = ''; for (const x of b) s += String.fromCharCode(x); return 'data:audio/wav;base64,' + btoa(s);
+  }
+  function asMedia() {
+    if (!apple) return; try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
+    if (!clip) { clip = document.createElement('audio'); clip.loop = true; clip.preload = 'auto'; clip.setAttribute('playsinline', ''); clip.setAttribute('x-webkit-airplay', 'deny'); clip.src = silence(); }
+    if (on) { if (clip.paused) clip.play().catch(() => {}); } else clip.pause();
+  }
+  function build(ctx) {
+    ac = ctx || new AC(); const gain = (v, to) => { const g = ac.createGain(); g.gain.value = v; g.connect(to); return g; };
+    const squeeze = ac.createDynamicsCompressor(), loud = ac.createGain(), top = ac.createDynamicsCompressor(); squeeze.threshold.value = -18; squeeze.ratio.value = 3.5; squeeze.attack.value = .004; squeeze.release.value = .16; loud.gain.value = 1.55; top.threshold.value = -3; top.knee.value = 0; top.ratio.value = 20; top.attack.value = .002; top.release.value = .12; squeeze.connect(loud); loud.connect(top); top.connect(ac.destination);
+    build.all = gain(on ? 1 : 0, squeeze); sfx = gain(.9, build.all); air = gain(0, build.all); drums = gain(0, build.all);
+    hiss = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    echo = ac.createConvolver(); const n = Math.floor(ac.sampleRate * 1.3), ir = ac.createBuffer(2, n, ac.sampleRate); for (let c = 0; c < 2; c++) { const o = ir.getChannelData(c); let low = 0; for (let i = 0; i < n; i++) { const t = i / n; low += ((Math.random() * 2 - 1) - low) * lerp(.6, .07, Math.sqrt(t)); o[i] = low * Math.exp(-t * 5.2) * (i < 500 ? i / 500 : 1); } } echo.buffer = ir; echo.connect(gain(.55, build.all)); sfx.connect(gain(.26, echo)); drums.connect(gain(.12, echo));
+    nature(); asked = 0;
+  }
+  function start(again) {
+    if (!AC) return; asMedia(); const stuck = ac && ac.state !== 'running' && asked && performance.now() - asked > 900;
+    if (ac && (again === true || stuck || ac.state === 'closed')) { const old = ac; ac = null; if (old.state !== 'closed') old.close().catch(() => {}); }
+    if (!ac) build(); if (ac.state === 'running') asked = 0; else { asked ||= performance.now(); ac.resume().catch(() => {}); }
+  }
+  function hush(quiet) { if (!ac) return; asked = 0; if (quiet) { ac.suspend().catch(() => {}); clip?.pause(); } else { if (on && clip) clip.play().catch(() => {}); ac.resume().catch(() => {}); } }
+  function tone(out, f, at, long, { type = 'sine', vol = .2, to, attack = .003, bend = long } = {}) {
+    const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + bend);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(vol * .012, t + long); g.gain.linearRampToValueAtTime(0, t + long + .025); o.connect(g); g.connect(out); o.start(t); o.stop(t + long + .03);
+  }
+  function puff(out, at, long, { vol = .2, freq = 2000, q = 1, type = 'bandpass', to, attack = .001 } = {}) {
+    const t = ac.currentTime + at, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = hiss; s.loop = long > .7; f.type = type; f.frequency.setValueAtTime(freq, t); f.Q.value = q; if (to) f.frequency.exponentialRampToValueAtTime(to, t + long);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(vol * .012, t + long); g.gain.linearRampToValueAtTime(0, t + long + .025); s.connect(f); f.connect(g); g.connect(out); s.start(t, Math.random() * 1.2, long + .05);
+  }
+  function from(x, z, vol = 1, near = 7) {
+    if (!ac || ac.state === 'closed') return null; if (x === null) { if (vol === 1) return sfx; const g = ac.createGain(); g.gain.value = vol; g.connect(sfx); return g; }
+    const dx = x - ear.x, dz = z - ear.z, d = Math.hypot(dx, dz), v = vol / (1 + (d / near) ** 1.7); if (v < .008) return null; const g = ac.createGain(), f = ac.createBiquadFilter(), side = -Math.sin(Math.atan2(dx, dz) - ear.yaw) * smooth(.3, 3, d); g.gain.value = v; f.type = 'lowpass'; f.frequency.value = 16000 / (1 + d / 9); f.Q.value = .3; g.connect(f);
+    if (ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = clamp(side * .85, -1, 1); f.connect(p); p.connect(sfx); } else f.connect(sfx); return g;
+  }
+  const LOUD = { rookie: 4.55, howler: 8.23, piranha: 1.96, harpy: 6.5, coconut: 1.09, splat: 7.9, hitThem: 1.61, outThem: 1.51, hurt: 1.46, whizz: 7.12, take: 1.53, swap: 5.07, dirt: 29.5, stone: 14.6, wood: 5.32, metal: 8.0, water: 4.7, jump: 4.32, land: .74, hum: 2.82, click: 12.76, pick: 1.76, count: 4.07, plop: 6.29, shield: 40, win: 0.57, lose: 0.41, leaf: 17.58, dry: 19.77, clack: 8.18, lift: 1.3, sizzle: .65, hello: 1.07, tune: .80, hey: 4.16, uhoh: .77, rumble: 1.48, zap: .84, bark: 2.0, yip: 1.0, lick: 1.17, cluck: .55, squawk: .75, flap: 2.14, word: 1.13, page: .80 };
+  const make = (fn, vol = 1, near = 7) => { const f = (x = null, z = 0, ...rest) => { if (!ac) return; const o = from(x, z, vol * (LOUD[f.id] ?? 1), near); if (o) fn(o, ...rest); }; return f; }, any = (a, b) => a + Math.random() * (b - a);
+  const GUN = {
+    rookie(o) { const k = any(.94, 1.06); puff(o, 0, .06, { vol: .60, freq: 1500 * k, q: .7, to: 420 }); tone(o, 340 * k, 0, .09, { to: 92, vol: .62 }); puff(o, .010, .12, { vol: .15, freq: 5200, q: .5, to: 2200 }); },
+    howler(o) { const k = any(.94, 1.08); puff(o, 0, .040, { vol: .46, freq: 2300 * k, q: .8, to: 800 }); tone(o, 470 * k, 0, .055, { to: 150, vol: .44 }); },
+    piranha(o) { for (let i = 0; i < 3; i++) puff(o, i * .011, .11, { vol: .62, freq: 1250 - i * 220, q: .5, to: 220 }); tone(o, 215, 0, .19, { to: 48, vol: .95 }); for (const [t, f] of [[.17, 1900], [.33, 1350]]) { puff(o, t, .045, { vol: .26, freq: f, q: 2.4 }); tone(o, f * .22, t, .04, { type: 'triangle', vol: .13 }); } },
+    harpy(o) { puff(o, 0, .035, { vol: .85, freq: 3600, q: .4, to: 1500 }); tone(o, 860, 0, .11, { to: 105, vol: .60 }); puff(o, .02, .55, { vol: .20, freq: 1400, q: .4, to: 260 }); puff(o, .42, .04, { vol: .20, freq: 2500, q: 2.5 }); puff(o, .56, .04, { vol: .18, freq: 1800, q: 2.5 }); },
+    coconut(o) { tone(o, 178, 0, .34, { to: 44, vol: 1.0 }); puff(o, 0, .20, { vol: .55, freq: 520, q: .7, to: 130 }); tone(o, 460, 0, .08, { to: 170, vol: .30, type: 'triangle' }); tone(o, 640, .30, .05, { vol: .12, type: 'triangle' }); },
+  };
+  const STEP = {
+    dirt(o) { puff(o, 0, .08, { vol: .30, freq: any(400, 580), q: .8, to: 170, attack: .007 }); puff(o, .01, .05, { vol: .045, freq: any(2200, 3400), q: .7, attack: .006 }); }, stone(o) { puff(o, 0, .055, { vol: .28, freq: any(760, 1060), q: 1.0, to: 340, attack: .005 }); tone(o, any(130, 160), 0, .05, { vol: .16, attack: .006 }); },
+    wood(o) { tone(o, any(150, 195), 0, .085, { to: 92, vol: .34, type: 'triangle' }); puff(o, 0, .040, { vol: .13, freq: any(760, 1100), q: 1.2, attack: .005 }); }, metal(o) { tone(o, any(210, 260), 0, .13, { vol: .14, type: 'triangle' }); tone(o, any(560, 640), 0, .09, { vol: .06 }); puff(o, 0, .03, { vol: .16, freq: 2100, q: 2 }); },
+    water(o) { puff(o, 0, .19, { vol: .30, freq: any(620, 950), q: .8, to: 1700, attack: .02 }); tone(o, any(320, 460), .04, .09, { to: any(560, 820), vol: .08 }); },
+  };
+  const play = {
+    gun: (id, x = null, z = 0) => { if (!ac) return; const o = from(x, z, (x === null ? .80 : 1.15) * LOUD[id], 11); if (o) GUN[id](o); },
+    splat: make((o, big = 1) => { const k = any(.85, 1.15) / Math.sqrt(big); puff(o, 0, .07 * big, { vol: .48, freq: 980 * k, q: .7, to: 260 * k }); puff(o, .015, .10, { vol: .20, freq: 2900 * k, q: .8, to: 900 }); tone(o, 210 * k, 0, .08 * big, { to: 66, vol: .30 }); if (big > 1.5) { puff(o, .05, .42, { vol: .18, freq: 760, q: .5, to: 200 }); tone(o, 92, 0, .3, { to: 38, vol: .34 }); } }, 1, 6),
+    leaf: make(o => puff(o, 0, .09, { vol: .10, freq: any(2600, 4600), q: .7 }), 1, 5),
+    plop: make(o => { tone(o, any(240, 330), 0, .12, { to: any(620, 900), vol: .20 }); puff(o, 0, .16, { vol: .18, freq: 900, q: .7, to: 2200, attack: .01 }); }, 1, 6),
+    hitThem: make(o => { tone(o, 988, 0, .09, { vol: .24, type: 'triangle' }); tone(o, 1480, .055, .17, { vol: .26, type: 'triangle' }); puff(o, 0, .08, { vol: .30, freq: 900, q: .7, to: 300 }); }),
+    outThem: make(o => { [784, 988, 1175, 1568].forEach((f, i) => tone(o, f, i * .07, .26, { vol: .22, type: 'triangle' })); puff(o, 0, .14, { vol: .34, freq: 800, q: .6, to: 220 }); }),
+    shield: make(o => { tone(o, 1250, 0, .08, { to: 1750, vol: .08 }); puff(o, 0, .06, { vol: .16, freq: 1600, q: 1 }); }, 1, 7),
+    hurt: make(o => { puff(o, 0, .16, { vol: .85, freq: 760, q: .5, to: 180 }); puff(o, .03, .22, { vol: .26, freq: 2500, q: .6, to: 700 }); tone(o, 150, 0, .20, { to: 46, vol: .9 }); tone(o, 392, .10, .16, { to: 294, vol: .16, type: 'triangle' }); }),
+    whizz: make((o, k = 1) => { puff(o, 0, .15, { vol: .34 * k, freq: 2600, q: 3.2, to: 900, attack: .04 }); }),
+    take: make(o => { [523, 659, 784, 1047].forEach((f, i) => tone(o, f, i * .055, .2, { vol: .17, type: 'triangle' })); puff(o, .24, .04, { vol: .28, freq: 2100, q: 2.4 }); puff(o, .33, .05, { vol: .30, freq: 1400, q: 2.2 }); }),
+    swap: make(o => { puff(o, 0, .035, { vol: .20, freq: 1900, q: 2.2 }); puff(o, .075, .045, { vol: .24, freq: 1250, q: 2 }); }),
+    dry: make(o => { puff(o, 0, .03, { vol: .22, freq: 2800, q: 3 }); tone(o, 190, 0, .04, { vol: .14, type: 'triangle' }); }),
+    jump: make(o => { puff(o, 0, .10, { vol: .13, freq: 500, q: .7, to: 1100, attack: .02 }); }, 1, 5), land: make((o, k = 1) => { puff(o, 0, .11, { vol: .34 * k, freq: 420, q: .7, to: 130 }); tone(o, 105, 0, .10, { to: 52, vol: .40 * k }); }, 1, 5),
+    step: (kind, x = null, z = 0, vol = 1) => { if (!ac) return; const o = from(x, z, (x === null ? .100 : .45) * vol * (LOUD[kind] ?? 1), 5.5); if (o) (STEP[kind] || STEP.dirt)(o); },
+    hum: make(o => { [660, 990, 1320].forEach((f, i) => tone(o, f, i * .16, .7, { vol: .045, attack: .12 })); }, 1, 4.5),
+    click: make(o => { tone(o, 620, 0, .05, { vol: .14, type: 'triangle' }); puff(o, 0, .025, { vol: .10, freq: 2400, q: 1.5 }); }),
+    pick: make(o => { puff(o, 0, .10, { vol: .5, freq: 900, q: .7, to: 260 }); tone(o, 330, 0, .10, { to: 660, vol: .20, type: 'triangle' }); tone(o, 880, .07, .16, { vol: .14, type: 'triangle' }); }),
+    count: make((o, go) => { if (go) { tone(o, 1047, 0, .5, { vol: .13, type: 'triangle' }); tone(o, 1568, 0, .5, { vol: .10, type: 'triangle' }); puff(o, 0, .3, { vol: .2, freq: 1400, q: .5, to: 400 }); } else { tone(o, 523, 0, .13, { vol: .28, type: 'triangle' }); tone(o, 262, 0, .10, { vol: .22 }); } }),
+    win: make(o => { [[523, 0], [659, .12], [784, .24], [1047, .36], [784, .54], [1047, .66], [1319, .80]].forEach(([f, t], i) => { tone(o, f, t, i > 5 ? .9 : .3, { vol: .22, type: 'triangle' }); tone(o, f / 2, t, .25, { vol: .14 }); }); for (const t of [0, .24, .36, .54, .66, .80]) { tone(o, 120, t, .2, { to: 58, vol: .5 }); puff(o, t, .06, { vol: .14, freq: 6000, q: .6 }); } }),
+    lose: make(o => { [[523, 0], [466, .18], [392, .36], [311, .58]].forEach(([f, t], i) => { tone(o, f, t, i > 2 ? .9 : .32, { vol: .20, type: 'triangle' }); tone(o, f / 2, t, .3, { vol: .12 }); }); tone(o, 98, .58, .7, { to: 49, vol: .5 }); }),
+  };
+  Object.assign(play, {
+    clack: make(o => { for (const [f, v] of [[2350, .20], [3720, .12], [5480, .06]]) tone(o, f * any(.98, 1.02), 0, .055, { vol: v, type: 'triangle' }); puff(o, 0, .016, { vol: .24, freq: 4200, q: 1.2 }); }, 1, 5),
+    lift: make(o => { puff(o, 0, .30, { vol: .14, freq: 5200, q: .5, to: 3600, attack: .05 }); puff(o, .02, .05, { vol: .08, freq: 2600, q: 2 }); }, 1, 4),
+    sizzle: make(o => { puff(o, 0, 1.3, { vol: .30, freq: 6200, q: .45, to: 4200, attack: .02 }); for (let i = 0; i < 9; i++) puff(o, .05 + i * .10 + Math.random() * .08, .02, { vol: .16 * (1 - i / 11), freq: any(3200, 7600), q: 2.5 }); }, 1, 5),
+    hello: make(o => { tone(o, 1180, 0, .16, { to: 1760, vol: .16, attack: .03, bend: .13 }); tone(o, 1720, .22, .30, { to: 1240, vol: .16, attack: .03, bend: .24 }); puff(o, 0, .16, { vol: .02, freq: 2400, q: 2 }); }, 1, 8),
+    tune: make(o => { let t = 0; for (const [n, long] of pick([[[0, 1], [4, 1], [7, 1], [9, 2], [7, 1], [4, 2], [2, 1], [0, 3]], [[7, 2], [9, 1], [7, 1], [4, 2], [2, 1], [4, 1], [0, 3]], [[0, 1], [2, 1], [4, 2], [0, 1], [2, 1], [4, 1], [7, 1], [9, 3]]])) { const f = 1175 * 2 ** (n / 12); tone(o, f * .97, t, long * .15 + .04, { to: f, vol: .10, attack: .03, bend: .05 }); puff(o, t, long * .14, { vol: .010, freq: f * 1.6, q: 3, attack: .02 }); t += long * .16; } }, 1, 7),
+    hey: make(o => { tone(o, 360, 0, .20, { to: 760, vol: .22, type: 'triangle', attack: .015, bend: .15 }); tone(o, 720, 0, .16, { to: 1500, vol: .06, attack: .015, bend: .15 }); for (const t of [.17, .24, .29]) { tone(o, any(2100, 2600), t, .05, { vol: .12, type: 'triangle' }); puff(o, t, .014, { vol: .14, freq: 4200, q: 1.2 }); } }, 1, 8),
+    uhoh: make(o => { for (const [f, t, l] of [[415, 0, .17], [311, .25, .46]]) { tone(o, f, t, l, { to: f * .97, vol: .22, type: 'triangle', attack: .02 }); tone(o, f * 2, t, l * .7, { vol: .06, attack: .02 }); tone(o, f / 2, t, l, { vol: .12, attack: .02 }); } }),
+    rumble: make(o => { puff(o, 0, 2.0, { vol: .75, type: 'lowpass', freq: 150, q: .7, to: 80, attack: .55 }); for (const [t, f] of [[.20, 260], [.62, 210], [1.0, 300], [1.3, 230]]) puff(o, t, .75, { vol: .24, freq: f, q: .7, to: f * .5, attack: .18 }); }),
+    zap: make(o => {
+      puff(o, 0, .05, { vol: 1.0, freq: 5400, q: .3, to: 2000 }); puff(o, .010, .18, { vol: .85, freq: 2300, q: .3, to: 320 }); for (let i = 0; i < 5; i++) puff(o, .04 + i * .034 + Math.random() * .02, .045, { vol: .50 - i * .07, freq: any(1800, 5200), q: .8 });
+      tone(o, 165, 0, .65, { to: 38, vol: .85 }); puff(o, .05, 2.1, { vol: .60, type: 'lowpass', freq: 460, q: .4, to: 80, attack: .03 }); for (const [t, f] of [[.45, 300], [.85, 220], [1.25, 260]]) puff(o, t, .9, { vol: .26, freq: f, q: .6, to: f * .45, attack: .14 });
+      for (let i = 0; i < 14; i++) puff(o, .10 + i * .072 + Math.random() * .04, .020, { vol: .20 * (1 - i / 16), freq: any(3200, 7600), q: 3 }); tone(o, 121, .04, .85, { to: 113, vol: .06, type: 'sawtooth' });
+    }, 1, 40),
+  });
+  Object.assign(play, {
+    bark: make((o, deep = 1) => { const k = deep * any(.95, 1.06); tone(o, 250 * k, 0, .13, { to: 460 * k, vol: .34, type: 'sawtooth', attack: .008, bend: .035 }); tone(o, 450 * k, .035, .11, { to: 190 * k, vol: .42, type: 'sawtooth', attack: .006 }); tone(o, 900 * k, .03, .08, { to: 420 * k, vol: .16, attack: .008 }); puff(o, 0, .12, { vol: .44, freq: 1050 * k, q: 1.1, to: 520 * k, attack: .008 }); }, 1, 9),
+    yip: make((o, deep = 1) => { const k = deep * any(.95, 1.06); tone(o, 780 * k, 0, .09, { to: 1500 * k, vol: .30, type: 'triangle', attack: .01, bend: .06 }); tone(o, 1500 * k, .08, .15, { to: 760 * k, vol: .30, type: 'triangle', attack: .01 }); puff(o, 0, .10, { vol: .09, freq: 2600 * k, q: 1.5 }); }, 1, 9),
+    lick: make(o => { puff(o, 0, .20, { vol: .36, freq: 620, q: 1.5, to: 2500, attack: .05 }); puff(o, .10, .09, { vol: .22, freq: 1500, q: 2.2, to: 3400, attack: .02 }); tone(o, any(300, 380), .15, .06, { to: any(820, 1000), vol: .16 }); }),
+    cluck: make(o => { const f = any(430, 520), n = 2 + Math.floor(Math.random() * 3); let t = 0; for (let i = 0; i < n; i++) { const last = i === n - 1 && n > 2; tone(o, f * 1.25, t, last ? .16 : .055, { to: f * (last ? 1.75 : .82), vol: .20, type: 'sawtooth', attack: .006, bend: last ? .05 : .05 }); puff(o, t, last ? .12 : .045, { vol: .16, freq: f * 2.6, q: 2.5, attack: .005 }); t += any(.15, .25); } }, 1, 6),
+    squawk: make(o => { const f = any(560, 680); tone(o, f * .8, 0, .07, { to: f, vol: .18, type: 'sawtooth', attack: .008 }); tone(o, f * 1.2, .09, .30, { to: f * 2.0, vol: .26, type: 'sawtooth', attack: .015, bend: .10 }); tone(o, f * 2.45, .10, .24, { to: f * 3.4, vol: .07, type: 'sawtooth', attack: .02, bend: .10 }); puff(o, .09, .26, { vol: .22, freq: f * 3.2, q: 2, to: f * 2.4, attack: .015 }); }, 1, 8),
+    flap: make(o => { for (let i = 0; i < 7; i++) puff(o, i * .078 + Math.random() * .012, .065, { vol: .30 * (1 - i / 9), freq: any(520, 760), q: .8, to: 260, attack: .012 }); }, 1, 6),
+    word: make(o => { const f = any(300, 380); [1, 1.26, 1.12].forEach((k, i) => tone(o, f * k, i * .055, .06, { vol: .10, type: 'triangle', attack: .008 })); }),
+    page: make(o => { puff(o, 0, .20, { vol: .22, freq: 3200, q: .7, to: 1500, attack: .05 }); puff(o, .12, .10, { vol: .20, freq: 5200, q: .8, to: 2600, attack: .02 }); }),
+  });
+  for (const k in play) play[k].id = k;
+  const N = {};
+  function nature() {
+    const loop = (type, freq, q, vol = 0, to = air) => { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = hiss; s.loop = true; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = vol; s.connect(f); f.connect(g); g.connect(to); s.start(0, Math.random()); return g; }, wave = (rate, amount, to) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = rate; g.gain.value = amount; o.connect(g); g.connect(to); o.start(); };
+    N.falls = loop('lowpass', 850, .4); N.spray = loop('bandpass', 2600, .4); N.river = loop('bandpass', 620, .7); const leaves = loop('bandpass', 1900, .35, .030); wave(.11, .016, leaves.gain);
+    N.bugs = ac.createGain(); N.bugs.gain.value = 0; N.bugs.connect(air); for (const [f, r, v, s] of [[4900, 27, .020, .07], [6300, 34, .012, .043]]) { const g = loop('bandpass', f, 9, v, N.bugs); wave(r, v, g.gain); wave(s, v * .8, g.gain); }
+    N.grill = ac.createGain(); N.grill.gain.value = 0; N.grill.connect(air); const fat = loop('bandpass', 5600, .5, .60, N.grill), hot = loop('bandpass', 3100, 1.4, .22, N.grill); wave(7.3, .16, fat.gain); wave(2.9, .13, fat.gain); wave(4.7, .10, hot.gain); N.pop = 1;
+    N.bird = 1.5; N.beat = 0; N.due = 0;
+  }
+  const CALLS = { jungle: [
+    o => { const f = any(2100, 2900); for (let i = 0; i < 3; i++) tone(o, f, i * .16, .12, { to: f * 1.28, vol: .10, attack: .02 }); },
+    o => { const f = any(1500, 1900); tone(o, f, 0, .34, { to: f * .72, vol: .11, attack: .04 }); tone(o, f * .9, .42, .5, { to: f * .55, vol: .11, attack: .05 }); },
+    o => { const f = any(3000, 4000), n = 7 + Math.floor(Math.random() * 7); for (let i = 0; i < n; i++) tone(o, f * (1 + .04 * (i % 2)), i * .055, .045, { vol: .07, attack: .006 }); },
+    o => { for (let i = 0; i < 4; i++) { tone(o, any(560, 640), i * .27, .16, { to: 430, vol: .09, type: 'sawtooth', attack: .02 }); puff(o, i * .27, .12, { vol: .05, freq: 1300, q: 2 }); } },
+    o => { const f = any(1150, 1400); tone(o, f, 0, .22, { to: f * 1.5, vol: .10, attack: .03 }); tone(o, f * 1.5, .26, .5, { to: f * 1.46, vol: .10, attack: .03 }); },
+  ], yard: [
+    o => { const f = any(3900, 4300), n = 3 + Math.floor(Math.random() * 4); for (let i = 0; i < n; i++) tone(o, f, i * .24, .17, { to: f * .52, vol: .10, attack: .02, bend: .15 }); },
+    o => { const f = any(2300, 2900), s = [1, 1.18, .92, 1.10, .86, 1.22]; for (let i = 0; i < 6; i++) tone(o, f * s[i], i * .20, .13, { to: f * s[(i + 2) % 6], vol: .08, attack: .025 }); },
+    o => { const f = any(3500, 3800); tone(o, f, 0, .30, { to: f * .98, vol: .09, attack: .03 }); tone(o, f * .80, .36, .26, { to: f * .78, vol: .08, attack: .03 }); tone(o, f * .80, .66, .26, { to: f * .78, vol: .07, attack: .03 }); },
+    o => { const f = any(480, 540); for (const [t, l, k] of [[0, .22, 1], [.24, .42, 1.28], [.92, .34, 1], [1.40, .34, 1], [1.88, .34, 1]]) tone(o, f * k, t, l, { to: f * k * .96, vol: .13, attack: .05 }); },
+    o => { for (let i = 0; i < 3; i++) { puff(o, i * .30, .17, { vol: .10, freq: 1500, q: 4, to: 1150, attack: .012 }); tone(o, 760, i * .30, .17, { to: 610, vol: .035, type: 'sawtooth', attack: .012 }); } },
+  ] };
+  const dog = o => { const n = 2 + Math.floor(Math.random() * 3); let t = 0; for (let i = 0; i < n; i++) { tone(o, any(330, 370), t, .13, { to: 210, vol: .20, type: 'sawtooth', attack: .012 }); puff(o, t, .11, { vol: .16, freq: 900, q: 1.1, to: 480, attack: .01 }); t += any(.28, .46); } };
+  const T = {
+    low: (t, v) => { tone(drums, 118, t, .34, { to: 58, vol: .85 * v, bend: .12 }); puff(drums, t, .03, { vol: .10 * v, freq: 700, q: .8 }); }, mid: (t, v) => tone(drums, 205, t, .20, { to: 138, vol: .48 * v, bend: .08 }), high: (t, v) => tone(drums, 330, t, .12, { to: 262, vol: .32 * v, bend: .05 }),
+    slap: (t, v) => { puff(drums, t, .05, { vol: .26 * v, freq: 1700, q: .9 }); tone(drums, 410, t, .06, { to: 300, vol: .18 * v }); }, shake: (t, v) => puff(drums, t, .05, { vol: .085 * v, freq: 7200, q: .8, attack: .012 }), bar: (t, v, f) => { tone(drums, f, t, .5, { vol: .15 * v, type: 'triangle' }); tone(drums, f * 4, t, .08, { vol: .035 * v }); },
+  };
+  const LINE = { low: 'x..x..x.x..x....', mid: '....x..x....x.x.', high: '..x..x....x..x.x', slap: '....x.......x...', shake: 'x.xxx.xxx.xxx.xx' }, TUNE = [0, null, 7, null, 10, 12, null, 7, null, 5, null, 3, 5, null, 7, null, 0, null, 7, 10, null, 12, null, 15, 12, null, 10, null, 7, null, 5, null];
+  let mood = 'off', heat = 0;
+  function drum() {
+    const want = { off: 0, title: .30, match: heat * .24 }[mood] ?? 0; drums.gain.setTargetAtTime(want, ac.currentTime, want ? .5 : .9); if (want < .02) { N.due = 0; return; }
+    const beat = 60 / (mood === 'title' ? 98 : 112) / 4; if (!N.due || N.due < ac.currentTime - .3) { N.due = ac.currentTime + .06; N.beat = 0; }
+    while (N.due < ac.currentTime + .16) { const s = N.beat % 16, t = N.due - ac.currentTime + (s % 2 ? beat * .12 : 0), bar = Math.floor(N.beat / 16) % 4; for (const [k, l] of Object.entries(LINE)) if (l[s] === 'x') { if (mood === 'title' && k === 'slap' && bar < 1) continue; T[k](t, (s % 4 ? .78 : 1) * any(.86, 1.06)); } if (bar === 3 && s > 11) T.mid(t, .7); if (mood === 'title') { const n = TUNE[N.beat % 32]; if (n !== null && Math.floor(N.beat / 32) % 4 !== 3) T.bar(t, .9, 220 * 2 ** (n / 12)); } N.beat++; N.due += beat; }
+  }
+  function tick(dt, x, z, yaw, danger = 0, grill = null) {
+    ear.x = x; ear.z = z; ear.yaw = yaw; if (!ac || ac.state !== 'running') return; heat = damp(heat, danger, danger > heat ? 2.2 : .5, dt); N.t = (N.t || 0) - dt; drum();
+    if (N.t < 0) { N.t = .15; const t = ac.currentTime, h = Here.HEAR, f = h.falls ? Math.hypot(x - h.falls[0], z - h.falls[1]) : 999, r = Math.max(0, Here.toWater(x, z)); N.falls.gain.setTargetAtTime(.40 / (1 + (f / 7) ** 1.7), t, .2); N.spray.gain.setTargetAtTime(.16 / (1 + (f / 5) ** 2), t, .2); N.river.gain.setTargetAtTime(h.water / (1 + (r / 4) ** 1.6), t, .2); N.bugs.gain.setTargetAtTime(h.bugs, t, .3); air.gain.setTargetAtTime(mood === 'off' ? 0 : mood === 'title' ? .55 : .85, t, .6); const s = grill ? Math.hypot(x - grill.x, z - grill.z) : 99; N.grill.gain.setTargetAtTime(s < 26 ? .10 / (1 + (s / 2.6) ** 1.9) : 0, t, .2); N.close = s; }
+    if (N.close < 9 && mood !== 'off' && (N.pop -= dt) < 0) { N.pop = any(.15, 1.1); const o = from(grill?.x ?? x, grill?.z ?? z, 1, 4); if (o) puff(o, 0, .018, { vol: any(.2, .7), freq: any(3000, 7000), q: 2.5 }); }
+    if ((N.bird -= dt) < 0) { N.bird = any(1.6, 6.5); const a = Math.random() * TAU, d = any(9, 30), o = from(x + Math.cos(a) * d, z + Math.sin(a) * d, mood === 'title' ? 1.1 : 1.7, 9); if (o) (Here.HEAR.dog && Math.random() < .07 ? dog : pick(CALLS[Here.HEAR.birds]))(o); }
+  }
+  function set(v) { on = v; if (ac) { build.all.gain.setTargetAtTime(on ? 1 : 0, ac.currentTime, .03); } asMedia(); if (on) start(); }
+  return { start, hush, play, tick, set, build, LOUD, get on() { return on; }, get state() { return ac ? ac.state : 'none'; }, set mood(m) { mood = m; }, get mood() { return mood; }, get ac() { return ac; } };
+})();

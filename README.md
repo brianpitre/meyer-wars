@@ -1,0 +1,36 @@
+# Meyer Wars
+
+**Play it: https://brianpitre.github.io/meyer-wars/**
+
+A first-person paintball game for the browser. Pick one of three players. The other two are after you: hit each of them three times before they hit you three times. Somewhere on the map, Dad is grilling steaks. Don't shoot him.
+
+It plays on a computer, a tablet or a phone, with a mouse and keyboard, a touch screen or a game controller. There is nothing to install.
+
+## Three games
+
+- **Jungle:** a stone temple, a waterfall cave, a treehouse and a crashed plane.
+- **Neighborhood:** brick houses, back yards and a lake.
+- **Side Quest:** somebody took Dad's steaks. Find the clues, talk to the neighbors and work out who did it. There's a new thief every time.
+
+Each one comes in Easy, Medium and Hard.
+
+## How to play
+
+| | Keyboard and mouse | Touch | Controller |
+| --- | --- | --- | --- |
+| Walk | W A S D | Left thumb | Left stick |
+| Look around | Mouse | Right thumb | Right stick |
+| Shoot | Click | Big button | Right trigger |
+| Zoom in | Right click | Magnifier | Left trigger |
+
+Press **?** in the game for the rest.
+
+Everybody starts with a basic gun that never runs out. Four stronger ones are hidden around the map, so look for the glow.
+
+## Good to know
+
+- It needs the internet, because it loads three.js and its fonts as it opens.
+- Best times are saved in the browser it's played in, so they don't follow you to another device.
+- Slower devices get a lighter picture by themselves.
+
+Plain JavaScript, with no build step, drawn with [three.js](https://threejs.org). The fonts are Bungee, Barlow Semi Condensed and Patrick Hand, from [Google Fonts](https://fonts.google.com).
