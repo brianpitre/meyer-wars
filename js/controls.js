@@ -2,6 +2,7 @@ const Controls = (() => {
   const held = new Set(), $ = id => document.getElementById(id), on = {};
   let area, live = false, kind = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches ? 'touch' : 'keys', sense = 1;
   let lookX = 0, lookY = 0, fire = false, zoom = false, jump = false, duck = false, locked = false, wanted = false, edge = [0, 0], stick = null, drag = null, fireDrag = null, touchZoom = false, padWas = [], steerWas = [0, 0], again = [0, 0], padAt = -1, sprint = false, shakes = true;
+  const flips = { keys: false, touch: false, pad: false };
   function use(k) { if (kind === k) return; kind = k; document.body.dataset.input = k; on.kind?.(k); }
   function grab() {
     wanted = true; if (kind === 'touch' || !area.requestPointerLock) return;
@@ -63,9 +64,9 @@ const Controls = (() => {
   function read(dt) {
     const k = c => held.has(c) ? 1 : 0, out = { x: k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft'), z: k('KeyW') + k('ArrowUp') - k('KeyS') - k('ArrowDown'), run: !!(k('ShiftLeft') || k('ShiftRight')), lookX, lookY, fire, zoom: zoom || touchZoom, jump, duck, easy: kind !== 'keys' }; lookX = lookY = 0; jump = false;
     if (kind === 'keys' && !locked && live) { out.lookX += edge[0] * 2.6 * dt; out.lookY += edge[1] * 1.3 * dt; } if (stick) { out.x += stick.x; out.z -= stick.y; out.run = stick.far > .92 && -stick.y > .55; }
-    pad(dt, out); out.duck = duck; const l = Math.hypot(out.x, out.z); if (l > 1) { out.x /= l; out.z /= l; } if (out.run && (duck || out.z < .1)) { if (duck && out.z > .1) duck = out.duck = false; else out.run = false; } out.lookX *= sense; out.lookY *= sense; return out;
+    pad(dt, out); out.duck = duck; const l = Math.hypot(out.x, out.z); if (l > 1) { out.x /= l; out.z /= l; } if (out.run && (duck || out.z < .1)) { if (duck && out.z > .1) duck = out.duck = false; else out.run = false; } out.lookX *= sense; out.lookY *= flips[kind] ? -sense : sense; return out;
   }
   function clear() { held.clear(); fire = zoom = jump = duck = touchZoom = sprint = false; lookX = lookY = 0; stick = drag = fireDrag = null; $('stick').classList.remove('on'); $('tzoom').classList.remove('on'); $('tfire').classList.remove('on'); }
   function start(el, events) { area = el; Object.assign(on, events); document.body.dataset.input = kind; startMouse(); startKeys(); startTouch(); }
-  return { start, read, grab, letGo, clear, use, get live() { return live; }, set live(v) { live = v; if (!v) clear(); }, get kind() { return kind; }, get locked() { return locked; }, get sense() { return sense; }, set sense(v) { sense = v; }, get duck() { return duck; }, rumble, get canShake() { return canShake(); }, get shakes() { return shakes; }, set shakes(v) { shakes = !!v; if (!v) rumble(0); }, get padsOK() { return padsOK; } };
+  return { start, read, grab, letGo, clear, use, get live() { return live; }, set live(v) { live = v; if (!v) clear(); }, get kind() { return kind; }, get locked() { return locked; }, get sense() { return sense; }, set sense(v) { sense = v; }, flips, get duck() { return duck; }, rumble, get canShake() { return canShake(); }, get shakes() { return shakes; }, set shakes(v) { shakes = !!v; if (!v) rumble(0); }, get padsOK() { return padsOK; } };
 })();

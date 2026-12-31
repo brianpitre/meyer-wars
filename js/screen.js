@@ -83,6 +83,7 @@ const Screen = (() => {
   const stops = () => [...$('card').querySelectorAll('input, button')].filter(b => !b.hidden && !b.disabled);
   function steer(x, y) {
     const all = stops(), c = $('card'), at = all.indexOf(document.activeElement), a = all[at]; if (c.querySelector('.letters')) { const b = a ? toward(all, a, x, y) : c.querySelector('.letters button'); if (b) { b.focus(); b.scrollIntoView?.({ block: 'nearest' }); Sound.play.click(); } return; }
+    if (x && a?.getAttribute('role') === 'switch') { if ((a.getAttribute('aria-checked') === 'true') !== x > 0) a.click(); return; }
     if (x && a?.type === 'range') { a.value = clamp(+a.value + x * 3 * +a.step, +a.min, +a.max); a.oninput?.(); return; }
     const to = all[at < 0 ? all.findIndex(b => b.classList.contains('big')) : at + (x || y)]; if (to) { to.focus(); to.scrollIntoView?.({ block: 'nearest' }); Sound.play.click(); } else if (y) c.scrollBy({ top: y * 160, behavior: 'smooth' });
   }
@@ -95,7 +96,8 @@ const Screen = (() => {
   const leave = () => leaves ? leaves() : closeCard();
   function closeCard() { leaves = null; show('veil', false); if (back?.isConnected) back.focus?.({ preventScroll: true }); back = null; }
   function slider(name, value, fn) { const l = el('label', 'slide', name), i = el('input'); i.type = 'range'; i.id = 'sense'; i.min = 0; i.max = 1; i.step = .02; i.value = value; i.oninput = () => fn(+i.value); l.append(i); return l; }
+  function toggle(name, on, fn) { const b = el('button', 'toggle', name), i = el('i'), look = () => { b.setAttribute('aria-checked', on); i.textContent = on ? 'On' : 'Off'; }; b.type = 'button'; b.setAttribute('role', 'switch'); i.setAttribute('aria-hidden', 'true'); b.append(i); b.onclick = () => { on = !on; look(); fn(on); }; look(); return b; }
   function ending(win, line, stats, best, { word, tell } = {}) { $('endword').textContent = word || (win ? 'You win!' : 'You’re out!'); show('tell', !!tell); $('tell').replaceChildren(...(tell || []).map(t => el('p', '', t))); $('endline').textContent = line; $('stats').replaceChildren(...stats.map(([k, v]) => { const d = el('div'); d.append(el('dt', '', k), el('dd', '', v)); return d; })); $('best').textContent = best || ''; show('best', !!best); $('end').classList.toggle('won', win); }
   const fade = (v, ms = 260) => { $('fade').style.transitionDuration = ms + 'ms'; $('fade').classList.toggle('on', v); }, muteLook = on => { $('mute').setAttribute('aria-label', on ? 'Sound is on' : 'Sound is off'); $('mute').innerHTML = `<svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/>${on ? '<path d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/>' : '<path d="m16 9.500 5 5M21 9.500l-5 5"/>'}</svg>`; };
-  return { $, show, load, front, picked, measure, get room() { return room; }, nameAt, mode, scene, score, gun, say, count, seen, offer, cross, mark, hurtFrom, goggleSplat, slobber, safe, scope, map, drawChart, useChart, get chart() { return chartPic(); }, growing, tick, card, closeCard, leave, steer, press, helpList, tips, slider, ending, fade, muteLook, get open() { return !$('veil').hidden; }, el };
+  return { $, show, load, front, picked, measure, get room() { return room; }, nameAt, mode, scene, score, gun, say, count, seen, offer, cross, mark, hurtFrom, goggleSplat, slobber, safe, scope, map, drawChart, useChart, get chart() { return chartPic(); }, growing, tick, card, closeCard, leave, steer, press, helpList, tips, slider, toggle, ending, fade, muteLook, get open() { return !$('veil').hidden; }, el };
 })();
