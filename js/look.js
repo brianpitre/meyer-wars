@@ -21,6 +21,12 @@ const Look = (() => {
     uniform sampler2D open; uniform samplerCube env;
     uniform vec4 who[4], capA[12], capB[12], lamps[8], haze, hazeHow; uniform vec3 lampCol[8];
     uniform vec4 pits[4], pitHow[4]; float pitEdge(float a, float s) { return 1. + .08 * sin(3. * a + s) + .05 * sin(5. * a + s * 2.3) + .03 * sin(8. * a + s * 4.1); }      // the ragged edge of a pothole: how far out it is in each direction
+    // the cracks around a pothole: seven that run out from the middle, and a broken ring around it
+    float pitCracks(float r, float an, float R, float s, float grow, float e) {
+      if (grow <= 0.) return 0.; float c = 0., reach = R * (.25 + 1.35 * grow);
+      for (int j = 0; j < 7; j++) { float f = float(j), aj = f * .8976 + s * 1.7 + .35 * sin(f * 2.4 + s), len = reach * (.72 + .28 * sin(f * 1.9 + s * 3.)), wob = .10 * sin(r * 2.9 + f * 1.7 + s) + .05 * sin(r * 7.3 + f + s * 2.), da = abs(mod(an - aj - wob + 3.14159, 6.28318) - 3.14159), dist = r * sin(min(da, 1.57)), w = .006 + .012 * max(0., 1. - r / len); c = max(c, (1. - smoothstep(w, w + e * 1.2, dist)) * step(r, len) * clamp(2.5 * w / e, 0., 1.)); }
+      float ring = abs(r - R * (1.17 + .06 * sin(an * 4. + s * 2.))), gate = smoothstep(.2, .6, sin(an * 3. + s * 5.) * .5 + .5) * smoothstep(.45, .7, grow); return max(c, (1. - smoothstep(.008, .008 + e * 1.2, ring)) * gate * clamp(.02 / e, 0., 1.));
+    }
     varying vec3 vP;
     float h2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
@@ -189,6 +195,7 @@ const Look = (() => {
       vec4 t = texture2D(leaves, vUv); vec2 dx = dFdx(vUv) * 2048., dy = dFdy(vUv) * 2048.;
       float a = t.a * (1. + max(0., .5 * log2(max(dot(dx, dx), dot(dy, dy)))) * .22);
       a = clamp((a - .42) / max(fwidth(t.a), .08) + .5, 0., 1.); if (a < .06) discard;
+      for (int i = 0; i < 4; i++) { float k = pitHow[i].z; if (k <= 0.) continue; vec4 p = pits[i]; vec2 o = vP.xz - p.xy; float r = length(o); if (r < p.z * 1.2 && vP.y < p.w + 1.3 && r < p.z * pitEdge(atan(o.x, o.y), pitHow[i].x) * k) discard; }      // what grew where the ground has fallen in went down with it
       vec3 n = normalize(vN), v = normalize(cameraPosition - vP); if (dot(n, v) < 0.) n = normalize(n - 1.35 * dot(n, v) * v);
       vec3 alb = lin(t.rgb) * vTint.rgb; float ao = vTint.a, op = sky(vP), sh = sunlit(vP, n * .4) * people(vP), nl = dot(n, sunDir);
       ao *= underfoot(vP);
@@ -218,7 +225,16 @@ const Look = (() => {
     uniform mediump sampler2DArray mats; uniform sampler2D ground, campPic; uniform vec4 camp; uniform float water; varying vec3 vN;
     void main() {
       vec3 n = normalize(vN), v = normalize(cameraPosition - vP); vec4 g = texture2D(ground, vP.xz / land + .5); vec2 q = vP.xz;
+      // a sinkhole (the dinosaur horde): the ground cracks, and then a piece of it is gone
+      float crack = 0., mend = 0., lip = 0., sag = 0., fine = max(.005, .5 * (length(dFdx(q)) + length(dFdy(q))));
+      for (int i = 0; i < 4; i++) {
+        vec4 p = pits[i], h = pitHow[i]; if (p.z <= 0.) continue; vec2 o = q - p.xy; float r = length(o); if (r > p.z * 2.1) continue; float an = atan(o.x, o.y), R = p.z * pitEdge(an, h.x);
+        if (h.z > 0. && r < R * h.z) discard;
+        if (h.w > 0.) { mend = max(mend, h.w * (1. - smoothstep(R * 1.02, R * 1.16, r + (soft(q * 3.) - .5) * .16))); continue; }
+        crack = max(crack, pitCracks(r, an, R, h.x, h.y, fine)); sag = max(sag, h.y * (1. - smoothstep(R * .4, R * 1.1, r))); lip = max(lip, h.z * (1. - smoothstep(R, R * 1.06, r)));
+      }
       vec2 cd = q - camp.xy, ck = vec2(dot(cd, vec2(camp.z, -camp.w)), dot(cd, camp.wz)); vec4 cp = max(abs(ck.x), abs(ck.y)) < 3.2 ? textureLod(campPic, ck / 6.4 + .5, 0.) : vec4(1., 0., 0., 1.); g.r *= cp.r; g.g = max(g.g, cp.g * (.75 + .5 * soft(q * 2.1)));      // the campsite: shade under things, and dirt worn bare
+      g.g = max(g.g, mend);
       float big = soft(q * .13) * .6 + soft(q * .41) * .4, wet = smoothstep(water + .75, water + .12, vP.y + (big - .5) * .5), out1 = smoothstep(45., 50., max(abs(q.x), abs(q.y))), steep = smoothstep(.76, .56, n.y) * mix(1., .45, out1);
       vec4 a = texture(mats, vec3(q * .34, ${Paintbox.LAYER.litter}.)), b = texture(mats, vec3(q * .46 + 3.3, ${Paintbox.LAYER.moss}.)), c = texture(mats, vec3(q * .36 + 7.7, ${Paintbox.LAYER.path}.)), d = texture(mats, vec3(q * .30, ${Paintbox.LAYER.mud}.));
       vec4 e = texture(mats, vec3((abs(n.x) > abs(n.z) ? vP.zy : vP.xy) * .22, ${Paintbox.LAYER.rock}.));
@@ -227,6 +243,7 @@ const Look = (() => {
       w += vec4(a.a, b.a, c.a, d.a) * .34 * smoothstep(0., .12, w); float top = max(max(w.x, w.y), max(w.z, w.w)) - .40; w = max(w - top, 0.); w *= w; w /= dot(w, vec4(1.));
       vec4 t = a * w.x + b * w.y + c * w.z + d * w.w; t = mix(t, e * vec4(.72, .74, .62, 1.), steep * .8);
       vec3 alb = lin(t.rgb) * mix(.72, 1.22, big) * mix(vec3(1.), vec3(.55, .52, .5), wet * .8) * mix(1., .72, out1);
+      alb *= 1. - .25 * sag; alb = mix(alb, vec3(.010, .008, .006), crack * .9); alb = mix(alb, alb * .6, lip * .7); alb *= 1. - .22 * mend;
       #ifndef CHEAP
         vec3 px = dFdx(vP), py = dFdy(vP), r1 = cross(py, n), r2 = cross(n, px); float det = dot(px, r1), near = 1. - smoothstep(5., 16., distance(vP, cameraPosition));
         if (near > 0.) {
@@ -271,11 +288,11 @@ const Look = (() => {
     #include <common>
     #include <skinning_pars_vertex>
     attribute vec4 tint; varying vec3 vP, vN, vRest; varying vec4 vTint; varying vec2 vUv; varying float vSmall;
-    #ifdef FUR
+    #if defined(FUR) || defined(SCALES)
       varying vec3 vRestN;
     #endif
     void main() {
-      #ifdef FUR
+      #if defined(FUR) || defined(SCALES)
         vRestN = normal;
       #endif
       vRest = position; vTint = vec4(tint.rgb * tint.rgb * 2., tint.a);
@@ -292,8 +309,11 @@ const Look = (() => {
       vec4 w = modelMatrix * vec4(transformed, 1.); vP = w.xyz; vN = mat3(modelMatrix) * objectNormal; gl_Position = projectionMatrix * viewMatrix * w; vSmall = gl_Position.w / projectionMatrix[1][1];
     }`,  `
     varying vec3 vN, vRest; varying float vSmall;
-    #ifdef FUR
+    #if defined(FUR) || defined(SCALES)
       varying vec3 vRestN;
+    #endif
+    #ifdef SCALES
+      float scaly(vec2 p) { vec2 a = vec2(1., 1.7320508), g1 = mod(p, a) - a * .5, g2 = mod(p - a * .5, a) - a * .5, g = dot(g1, g1) < dot(g2, g2) ? g1 : g2; return 1. - smoothstep(.10, .26, dot(g, g)); }
     #endif
     uniform vec4 team; varying vec4 vTint; varying vec2 vUv; uniform vec4 marks[3]; uniform vec3 markCol[3]; uniform float rim, glow, safe; uniform vec3 rimCol; uniform sampler2D picture;
     void main() {
@@ -321,6 +341,13 @@ const Look = (() => {
           vec3 px = dFdx(vP), py = dFdy(vP), r1 = cross(py, n), r2 = cross(n, px); float det = dot(px, r1); float hair = 1. - smoothstep(.2, .3, gloss); n = normalize(abs(det) * n - sign(det) * (dFdx(f) * r1 + dFdy(f) * r2) * .0026 * hair); alb *= 1. + .52 * f * hair;
         }
       #endif
+      #ifdef SCALES                                       // a reptile's hide: small round scales, set like cobblestones. From far away they melt into one skin
+        float grainS = max(length(dFdx(vRest)), length(dFdy(vRest))) * SCALES, closeS = (1. - smoothstep(.20, .50, grainS)) * smoothstep(.02, .06, gloss) * (1. - smoothstep(.45, .60, gloss));
+        if (closeS > 0.) {
+          vec3 qS = vRest * SCALES, kS = pow(abs(normalize(vRestN)), vec3(8.)); kS /= kS.x + kS.y + kS.z; float fS = scaly(qS.zy) * kS.x + scaly(qS.xz) * kS.y + scaly(qS.xy) * kS.z;
+          vec3 scX = dFdx(vP), scY = dFdy(vP), scA = cross(scY, n), scB = cross(n, scX); float scD = dot(scX, scA); n = normalize(abs(scD) * n - sign(scD) * (dFdx(fS) * scA + dFdy(fS) * scB) * BUMP * closeS); alb *= 1. + (fS - .60) * .42 * closeS; gloss += fS * .12 * closeS;
+        }
+      #endif
       #ifdef PERSON                                       // when he looks small on the screen, his clothes take on his own color, so you can find him among the leaves
         alb = mix(alb, team.rgb, team.a * smoothstep(8., 12.5, vSmall) * smoothstep(1.47, 1.42, vRest.y) * mix(.30, 1., smoothstep(.78, .90, vRest.y)));
       #endif
@@ -343,7 +370,7 @@ const Look = (() => {
       #endif
     }`, {
     extra: { marks: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 0, 0)) }, markCol: { value: [V3(), V3(), V3()] }, rim: { value: o.rim ?? .25 }, rimCol: { value: V3(...(o.rimCol || [.75, .95, .9])) }, glow: { value: o.glow || 0 }, safe: { value: 0 }, team: { value: new THREE.Vector4(0, 0, 0, 0) }, picture: { value: o.picture || null }, ...o.share },
-    defines: { ...(o.person ? { PERSON: 1 } : {}), ...(o.marked ? { MARKED: 1 } : {}), ...(o.fur ? { FUR: 1 } : {}), ...(o.picture ? { PICTURE: 1 } : {}), ...(o.filled ? { FILLED: 1 } : {}), ...(o.tinted ? { TINTED: 1 } : {}) },
+    defines: { ...(o.person ? { PERSON: 1 } : {}), ...(o.marked ? { MARKED: 1 } : {}), ...(o.fur ? { FUR: 1 } : {}), ...(o.scales ? { SCALES: Number(o.scales).toFixed(1), BUMP: (o.bump || .0016).toFixed(5) } : {}), ...(o.picture ? { PICTURE: 1 } : {}), ...(o.filled ? { FILLED: 1 } : {}), ...(o.tinted ? { TINTED: 1 } : {}) },
     transparent: !!o.picture && !o.filled, side: o.both ? THREE.DoubleSide : THREE.FrontSide,
     ...(o.picture && !o.filled ? { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 } : {}),
   });

@@ -55,7 +55,7 @@ const Poop = (() => {
   function lay(pile, you, first) {
     const b = you.body, eye = V3(b.x, b.y + 1.5, b.z);
     for (let k = 0; k < 24; k++) {
-      const p = Paths.around(b, first ? 6 : 10, first ? 48 : 52); if (!p || !apart(p, 7) || !free(p) || Math.random() < .7 && Plan.toRoad(p.x, p.z) > 9) continue; const g = ground(p); if (!g) continue;
+      const p = Paths.around(b, first ? 6 : 10, first ? 48 : 52); if (!p || !apart(p, 7) || !free(p) || Math.random() < .7 && Here.ROADS.toRoad(p.x, p.z) > 9) continue; const g = ground(p); if (!g) continue;
       if (!first) { const d = Math.hypot(p.x - b.x, p.z - b.z), ahead = Math.abs(turn(you.yaw, Math.atan2(p.x - b.x, p.z - b.z))) < 1.25; if (d < 34 && ahead && Touch.clear(eye, V3(p.x, g.at.y + .25, p.z))) continue; }
       pile.put(g.at, g.n, first ? 1 : 0); return true;
     }

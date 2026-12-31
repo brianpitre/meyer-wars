@@ -6,14 +6,15 @@ A first-person paintball game for the browser. Pick one of three players. The ot
 
 It plays on a computer, a tablet or a phone, with a mouse and keyboard, a touch screen or a game controller. There is nothing to install.
 
-## Four games
+## Five games
 
 - **Jungle:** a stone temple, a waterfall cave, a treehouse and a crashed plane.
 - **Neighborhood:** brick houses, back yards and a lake.
 - **Side Quest:** somebody took Dad's steaks. Find the clues, talk to the neighbors and work out who did it. There's a new thief every time.
 - **Dog Horde:** the neighborhood's stray dogs are after you, and bigger dogs take more paintballs. Hold them off for two minutes with med kits, hidden power-ups, dog toys to throw and a can of dog spray, and watch out for potholes and dog poop. Then meet the boss.
+- **Dino Horde:** the same trouble in the jungle, with dinosaurs. Seven kinds come up the trails, from a little fluffy one to a tiny one with very big teeth. Hold them off for two minutes, mind the sinkholes, and then meet the boss: a Gila monster that doesn't stay little.
 
-Each one comes in Easy, Medium, Hard and Expert. Expert is Hard, at night: lamps, lit windows and the grill are the only bright spots, and nobody sees far.
+Each one comes in Easy, Medium, Hard and Night. Night is Hard after dark: lamps, lit windows and the grill are the only bright spots, and nobody sees far.
 
 ## How to play
 

@@ -65,11 +65,11 @@ const Goods = (() => {
   const inCamp = (p, r = 5) => { if (!Camp.on) return false; const [cx, cz] = Camp.out(0, 0); return Math.hypot(p.x - cx, p.z - cz) < r; };
   const dry = p => p && p.y > Here.WATER + .12 && !Pits.at(p.x, p.z, 1.4) && !inCamp(p);
   const clear = (p, far) => items.every(i => i.gone || Math.hypot(i.x - p.x, i.z - p.z) > far) && Game.hidden.every(h => h.gone || Math.hypot(h.x - p.x, h.z - p.z) > 3);
-  function open(you, min, max, far) { for (let k = 0; k < 40; k++) { const p = Paths.around(you.body, min, max); if (dry(p) && clear(p, far) && Plan.toRoad(p.x, p.z) < 7 && Walk.floors(p.x, p.z).length < 2) return p; } return null; }
+  function open(you, min, max, far) { for (let k = 0; k < 40; k++) { const p = Paths.around(you.body, min, max); if (dry(p) && clear(p, far) && Here.ROADS.toRoad(p.x, p.z) < 7 && Walk.floors(p.x, p.z).length < 2) return p; } return null; }
   function hidden(you) {
     const b = you.body, free = shuffle(Here.SPOTS.map((_, i) => i)).filter(i => { const [, x, , z] = Here.SPOTS[i]; return !items.some(o => !o.gone && o.spot === i) && !Game.hidden.some(h => h.spot === i) && Math.hypot(x - b.x, z - b.z) > 16; });
     if (free.length && Math.random() < .6) { const [, x, y, z] = Here.SPOTS[free[0]], p = { x, y: Walk.floor(x, z, (y ?? Here.ground(x, z)) + .4, .2), z }; if (dry(p) && clear(p, 4)) return [p, free[0]]; }
-    for (let k = 0; k < 40; k++) { const cx = any(-45, 45), cz = any(-40, 45), p = Paths.around({ x: cx, y: Here.ground(cx, cz), z: cz }, 0, 30); if (dry(p) && clear(p, 12) && Plan.toRoad(p.x, p.z) > 8 && Math.hypot(p.x - b.x, p.z - b.z) > 18) return [p, -1]; }
+    for (let k = 0; k < 40; k++) { const cx = any(-45, 45), cz = any(-40, 45), p = Paths.around({ x: cx, y: Here.ground(cx, cz), z: cz }, 0, 30); if (dry(p) && clear(p, 12) && Here.ROADS.toRoad(p.x, p.z) > 8 && Math.hypot(p.x - b.x, p.z - b.z) > 18) return [p, -1]; }
     return [null, -1];
   }
   function lay(it, you, first = false) {

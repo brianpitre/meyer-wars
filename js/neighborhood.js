@@ -24,14 +24,6 @@ const Neighborhood = (() => {
       void main() { vP = position; vN = normal; vWay = way; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`,
      `
       uniform mediump sampler2DArray mats; uniform sampler2D ground, campPic; uniform vec4 camp; uniform vec3 asphalt, lawn, turf, straw, litter, clay; varying vec3 vN; varying float vWay;
-      #ifdef ROAD
-        // the cracks around a pothole: seven that run out from the middle, and a broken ring around it
-        float pitCracks(float r, float an, float R, float s, float grow, float e) {
-          if (grow <= 0.) return 0.; float c = 0., reach = R * (.25 + 1.35 * grow);
-          for (int j = 0; j < 7; j++) { float f = float(j), aj = f * .8976 + s * 1.7 + .35 * sin(f * 2.4 + s), len = reach * (.72 + .28 * sin(f * 1.9 + s * 3.)), wob = .10 * sin(r * 2.9 + f * 1.7 + s) + .05 * sin(r * 7.3 + f + s * 2.), da = abs(mod(an - aj - wob + 3.14159, 6.28318) - 3.14159), dist = r * sin(min(da, 1.57)), w = .006 + .012 * max(0., 1. - r / len); c = max(c, (1. - smoothstep(w, w + e * 1.2, dist)) * step(r, len) * clamp(2.5 * w / e, 0., 1.)); }
-          float ring = abs(r - R * (1.17 + .06 * sin(an * 4. + s * 2.))), gate = smoothstep(.2, .6, sin(an * 3. + s * 5.) * .5 + .5) * smoothstep(.45, .7, grow); return max(c, (1. - smoothstep(.008, .008 + e * 1.2, ring)) * gate * clamp(.02 / e, 0., 1.));
-        }
-      #endif
       vec3 bump(vec3 n, vec2 slope, vec2 q, float deep) { vec3 px = dFdx(vP), py = dFdy(vP), r1 = cross(py, n), r2 = cross(n, px); float det = dot(px, r1); return normalize(abs(det) * n - sign(det) * (dot(slope, dFdx(q)) * r1 + dot(slope, dFdy(q)) * r2) * deep); }
       void main() {
         vec3 n = normalize(vN), v = normalize(cameraPosition - vP); vec2 q = vP.xz; vec4 g = texture2D(ground, q / land + .5); float far = distance(vP, cameraPosition), near = 1. - smoothstep(5., 18., far);
@@ -403,7 +395,7 @@ const Neighborhood = (() => {
   return {
     key: 'neighborhood', name: 'Neighborhood', growing: 'Building the neighborhood', label: 'A street of brick houses, seen through your paintball goggles',
     build, cull, ground, toWater: toLake, fence: Plan.fence, parts: build, WATER, LAMPS: [], HALF, REACH: 84, surfaces: () => Yards.surfaces(), leaves: size => Yards.leaves(size),
-    DAY: Yards.DAY, NIGHT: Yards.NIGHT, wooded, away, SPOTS, STARTS, STAGE, PLACES, SIGHTS, COVERS,
+    DAY: Yards.DAY, NIGHT: Yards.NIGHT, wooded, away, SPOTS, STARTS, STAGE, PLACES, SIGHTS, COVERS, ROADS: Plan,
     get LIGHTS() { return Houses.lamps.map(p => ({ ...p, r: 8, col: [3.3, 1.95, .82] })); },
     MIDDLE: [-8, 4],
     HEART: [2, 13.8], ROAM: 52,

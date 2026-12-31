@@ -9,7 +9,8 @@ const World = (() => {
   }
   const PLAY = Object.fromEntries(Object.values(MAPS).map(m => [m.key, { key: m.key, map: m.key, name: m.name, growing: m.growing, label: m.label }]));
   PLAY.mystery = { key: 'mystery', map: 'neighborhood', name: 'Side Quest', growing: Neighborhood.growing, label: Neighborhood.label, mystery: true };
-  PLAY.horde = { key: 'horde', map: 'neighborhood', name: 'Dog Horde', growing: Neighborhood.growing, label: Neighborhood.label, horde: true };
+  PLAY.horde = { key: 'horde', map: 'neighborhood', name: 'Dog Horde', growing: Neighborhood.growing, label: Neighborhood.label, horde: true, cast: 'dogs', calling: 'Calling all dogs' };
+  PLAY.dinos = { key: 'dinos', map: 'jungle', name: 'Dino Horde', growing: Jungle.growing, label: Jungle.label, horde: true, cast: 'dinos', calling: 'Waking the dinosaurs' };
   async function go(key, { R, S, cheap = false, step = () => {} }) {
     const map = MAPS[key]; if (Here === map) return map;
     if (Here) { const old = kept[Here.key]; S.remove(old.group); if (cheap) { toss(old); delete kept[Here.key]; } }

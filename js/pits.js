@@ -28,16 +28,16 @@ const Pits = (() => {
   }
   function shape(p) {
     const P = p.geo.attributes.position.array, T = p.geo.attributes.tint.array, g = Here.ground; let o = 0, t = 0;
-    RINGS.forEach(([q, d, hex, rough, follow], j) => { const c = Mold.lin(hex), bed = j >= BED, round = smooth(.5, .8, q); for (let k = 0; k < SEG; k++) {
+    const tone = Here.PIT || {}; RINGS.forEach(([q, d, hex, rough, follow], j) => { const c = Mold.lin(tone.rings ? tone.rings[j] : hex), bed = j >= BED, round = smooth(.5, .8, q); for (let k = 0; k < SEG; k++) {
       const a = (k + (bed ? (j - BED + 1) * .5 : 0)) / SEG * TAU, R = p.r * lerp(1, edge(a, p.seed), round) * q * (1 + rough * (hash2(k + p.i * 71, j * 13 + 2) * 2 - 1)), x = p.x + Math.sin(a) * R, z = p.z + Math.cos(a) * R, lump = bed ? (fbm2(x * 2.1 + p.seed * 9, z * 2.1 - p.seed * 5, 3) - .5) * (q > .7 ? .03 : .07) : 0; P[o++] = x; P[o++] = lerp(p.y, g(x, z), follow) - d + lump; P[o++] = z;
       const m = bed ? .72 + .62 * fbm2(x * 3.3 - p.seed * 7, z * 3.3 + p.seed * 3, 3) : (.84 + .32 * hash2(k * 3 + j, p.i + 5)) * (j > 1 && hash2(k, j * 7 + p.i) > .86 ? 1.5 : 1); for (let e = 0; e < 3; e++) T[t++] = Math.sqrt(clamp(c[e] * m / 2)) * 255; T[t++] = 8; } });
-    { const c = Mold.lin('#6A533C'), m = .72 + .62 * fbm2(p.x * 3.3 - p.seed * 7, p.z * 3.3 + p.seed * 3, 3); P[o++] = p.x; P[o++] = p.y - DEEP + (fbm2(p.x * 2.1 + p.seed * 9, p.z * 2.1 - p.seed * 5, 3) - .5) * .07; P[o++] = p.z; for (let e = 0; e < 3; e++) T[t++] = Math.sqrt(clamp(c[e] * m / 2)) * 255; T[t++] = 8; }
+    { const c = Mold.lin(tone.rings ? tone.rings[RINGS.length - 1] : '#6A533C'), m = .72 + .62 * fbm2(p.x * 3.3 - p.seed * 7, p.z * 3.3 + p.seed * 3, 3); P[o++] = p.x; P[o++] = p.y - DEEP + (fbm2(p.x * 2.1 + p.seed * 9, p.z * 2.1 - p.seed * 5, 3) - .5) * .07; P[o++] = p.z; for (let e = 0; e < 3; e++) T[t++] = Math.sqrt(clamp(c[e] * m / 2)) * 255; T[t++] = 8; }
     p.geo.attributes.position.needsUpdate = p.geo.attributes.tint.needsUpdate = true; p.geo.computeVertexNormals(); p.geo.attributes.normal.needsUpdate = true;
     const S = p.set.p; p.I.forEach((v, i) => { S[i * 3] = P[v * 3]; S[i * 3 + 1] = P[v * 3 + 1]; S[i * 3 + 2] = P[v * 3 + 2]; }); Object.assign(p.set, { x: p.x, y: p.y - DEEP / 2, z: p.z, r: Math.hypot(p.r * 1.25, DEEP / 2 + .1) });
     rubble(p, p.I.length * 3);
   }
   function rubble(p, at) {
-    const P = p.rub.attributes.position.array, N = p.rub.attributes.normal.array, T = p.rub.attributes.tint.array, S = p.set.p, top = Mold.lin('#7D7A74'), side = Mold.lin('#33302E'), salt = Math.floor(p.seed * 97) + p.i * 31; let o = 0, t = 0; p.slabs.length = 0;
+    const P = p.rub.attributes.position.array, N = p.rub.attributes.normal.array, T = p.rub.attributes.tint.array, S = p.set.p, top = Mold.lin(Here.PIT?.top || '#7D7A74'), side = Mold.lin(Here.PIT?.side || '#33302E'), salt = Math.floor(p.seed * 97) + p.i * 31; let o = 0, t = 0; p.slabs.length = 0;
     const put = (x, y, z, nx, ny, nz, c, m) => { P[o] = x; P[o + 1] = y; P[o + 2] = z; N[o] = nx; N[o + 1] = ny; N[o + 2] = nz; o += 3; for (let e = 0; e < 3; e++) T[t++] = Math.sqrt(clamp(c[e] * m / 2)) * 255; T[t++] = 8; };
     for (let s = 0; s < SLABS; s++) {
       const h = k => hash2(s * 17 + k, salt), a = s ? (s - 1) / 4 * TAU + p.seed + (h(1) - .5) * .5 : h(1) * TAU, d = s ? p.r * lerp(.40, .46, h(2)) : p.r * .04, size = s ? lerp(.17, .24, h(3)) : lerp(.14, .18, h(3)), thick = lerp(.045, .07, h(4)), cx = p.x + Math.sin(a) * d, cz = p.z + Math.cos(a) * d, y0 = p.y - DEEP - .012, y1 = y0 + thick, spin = h(5) * TAU, shade = lerp(.82, 1.12, h(6)), ring = [];
@@ -63,17 +63,16 @@ const Pits = (() => {
     for (let k = 0; k < 13; k++) { const a = a0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .48, e = p.r * edge(a, p.seed) + room, x = p.x + Math.sin(a) * e, z = p.z + Math.cos(a) * e, y = Here.ground(x, z); if (Math.abs(y - p.y) > .4 || at(x, z, .1, p) || Walk.floors(x, z).length > 1) continue; probe.x = x; probe.y = y; probe.z = z; if (Walk.push(probe, Math.max(.2, room - .25), .8, .3)) continue; return { x, y, z }; }
     return null;
   }
-  const STREETS = Object.keys(Plan.STREETS);
   function fits(x, z, r, ok) {
-    if (Plan.toRoad(x, z) > -(r * 1.2 + .3) || at(x, z, r * 1.3 + 1.2) || on.clear && !on.clear(x, z, r)) return false; for (const [cx, cz] of Here.COVERS || []) if (Math.hypot(x - cx, z - cz) < r * 1.3 + .7) return false; for (const p of list) if (p.stage === 'patch' && Math.hypot(x - p.x, z - p.z) < (p.r + r) * 1.2) return false;
-    for (let k = 0; k < 10; k++) { const a = k / 10 * TAU, e = r * 1.3, px = x + Math.sin(a) * e, pz = z + Math.cos(a) * e; if (Plan.toRoad(px, pz) > -.3 || Walk.floors(px, pz).length > 1 || Walk.floors(x + Math.sin(a) * e * .5, z + Math.cos(a) * e * .5).length > 1) return false; }
+    if (!Here.ROADS.holds(x, z, r) || at(x, z, r * 1.3 + 1.2) || on.clear && !on.clear(x, z, r)) return false; for (const [cx, cz] of Here.COVERS || []) if (Math.hypot(x - cx, z - cz) < r * 1.3 + .7) return false; for (const p of list) if (p.stage === 'patch' && Math.hypot(x - p.x, z - p.z) < (p.r + r) * 1.2) return false;
+    for (let k = 0; k < 10; k++) { const a = k / 10 * TAU, e = r * 1.3, px = x + Math.sin(a) * e, pz = z + Math.cos(a) * e; if (Walk.floors(px, pz).length > 1 || Walk.floors(x + Math.sin(a) * e * .5, z + Math.cos(a) * e * .5).length > 1) return false; }
     probe.x = x; probe.y = Here.ground(x, z); probe.z = z; if (Walk.push(probe, r * 1.25, 2, .05)) return false; return !ok || ok(x, z, r);
   }
   function spot(b, yaw, min = 6, max = 15, ok = null) {
     let best = null, most = -1e9;
     for (let k = 0; k < 28; k++) {
-      const a = yaw + any(-1.5, 1.5) * (k < 18 ? 1 : 2.1), d = any(min, max), tx = b.x + Math.sin(a) * d, tz = b.z + Math.cos(a) * d; let near = null, name = ''; for (const n of STREETS) { const q = Plan.nearest(n, tx, tz); if (!near || q.d < near.d) { near = q; name = n; } } if (near.d > 5) continue;
-      const r = any(1.3, 1.8), side = any(-1, 1) * Math.max(0, Plan.WIDE - r * 1.22 - .35), p = Plan.along(name, clamp(near.far + any(-2, 2), 1, Plan.STREETS[name].long - 1), side), e = Math.hypot(p.x - b.x, p.z - b.z); if (e < min || e > max + 4 || !fits(p.x, p.z, r, ok)) continue;
+      const a = yaw + any(-1.5, 1.5) * (k < 18 ? 1 : 2.1), d = any(min, max), tx = b.x + Math.sin(a) * d, tz = b.z + Math.cos(a) * d, RD = Here.ROADS; let near = null, name = ''; for (const n in RD.STREETS) { const q = RD.nearest(n, tx, tz); if (!near || q.d < near.d) { near = q; name = n; } } if (near.d > 5) continue;
+      const r = any(1.3, 1.8), side = any(-1, 1) * Math.max(0, RD.WIDE - r * 1.22 - .35), p = RD.along(name, clamp(near.far + any(-2, 2), 1, RD.STREETS[name].long - 1), side), e = Math.hypot(p.x - b.x, p.z - b.z); if (e < min || e > max + 4 || !fits(p.x, p.z, r, ok)) continue;
       const s = -Math.abs(turn(yaw, Math.atan2(p.x - b.x, p.z - b.z))) * 1.5 - Math.abs(e - (min + max) / 2) * .2 + Math.random() * 2; if (s > most) { most = s; best = { x: p.x, z: p.z, r }; }
     }
     return best;

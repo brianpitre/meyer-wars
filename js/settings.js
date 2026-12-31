@@ -29,8 +29,19 @@ const BREEDS = {
   dane:      { kind: 4, name: 'Great Dane',      tint: '#F4F1EA', hits: 6,  bite: 14, speed: 6.0, share: 1, only: 2 },
   chihuahua: { kind: 5, name: 'Super Chihuahua', tint: '#FF7A6B', hits: 10, bite: 12, speed: 6.8, share: 0, only: 1 },
 };
-const MARLEY = { kind: 7, name: 'Marley', tint: '#C9B79C', big: 6, charge: 22, bark: 9, stomp: 18 };
-const RANK = { easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Expert' };
+const DINOS = {
+  mop:       { kind: 0, name: 'Mopasaurus',       voice: 'mopasaurus',  tint: '#E9DDB8', hits: 1,  bite: 5,  speed: 5.3, share: 2 },
+  flyer:     { kind: 1, name: 'Pterodactyl',      voice: 'pterodactyl', tint: '#F0A860', hits: 2,  bite: 6,  speed: 5.0, share: 1.5, flies: true },
+  mutt:      { kind: 2, name: 'Raptor',           voice: 'raptor',      tint: '#E3B27C', hits: 2,  bite: 6,  speed: 5.7, share: 2.5 },
+  hound:     { kind: 3, name: 'Bandana Duckbill', voice: 'duckbill',    tint: '#8FC4EA', hits: 3,  bite: 8,  speed: 5.5, share: 1.5 },
+  shepherd:  { kind: 4, name: 'Stegosaurus',      voice: 'stegosaurus', tint: '#E8C27A', hits: 4,  bite: 10, speed: 6.3, share: 1.5 },
+  dane:      { kind: 5, name: 'Triceratops',      voice: 'triceratops', tint: '#F4F1EA', hits: 6,  bite: 14, speed: 6.0, share: 1,   only: 2 },
+  chihuahua: { kind: 6, name: 'Super Mini Rex',   voice: 'rex',         tint: '#FF7A6B', hits: 10, bite: 12, speed: 6.8, share: 0,   only: 1 },
+};
+const GUS = { kind: 7, name: 'Gus', voice: 'gus', tint: '#FF9A5C', big: 11, wind: 1.05, charge: 22, wave: 14, stomp: 18 };
+const MARLEY = { kind: 7, name: 'Marley', tint: '#C9B79C', big: 6, charge: 22, wave: 14, stomp: 18 };
+const RANK = { easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Night' };
+const onRank = name => (name === RANK.expert ? 'at ' : 'on ') + name;
 const LEVELS = {
   easy:   { react: 1.25, hit: .08, see: 28, burst: [1, 3], rest: [1.4, 2.5], speed: .74, dodge: .10, hunt: .15, breath: 6, team: false },
   medium: { react: .70,  hit: .12, see: 38, burst: [2, 4], rest: [.8, 1.7],  speed: .88, dodge: .45, hunt: .35, breath: 4, team: true },

@@ -26,14 +26,16 @@ const Beasts = (() => {
       this.made = made; this.size = made.size; this.now = {}; this.t = Math.random() * 20; this.ph = Math.random(); this.feet = []; this.blink = 1 + Math.random() * 4; this.lid = 0;
       this.bones = made.at.map(() => { const b = new THREE.Bone(); b.matrixAutoUpdate = false; return b; }); this.skeleton = new THREE.Skeleton(this.bones, made.at.map(p => new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z)));
       this.share = { marks: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 0, 0)) }, markCol: { value: [V3(), V3(), V3()] } }; this.group = new THREE.Group(); this.group.matrixAutoUpdate = false; this.group.visible = false;
-      const k = new THREE.SkinnedMesh(made.shape, Look.toy({ marked: true, fur: made.fur, rim: made.fur ? .16 : .10, rimCol: [.95, .92, .80], share: this.share })); k.bind(this.skeleton, new THREE.Matrix4()); k.frustumCulled = false; k.matrixAutoUpdate = false; this.group.add(k);
+      const k = new THREE.SkinnedMesh(made.shape, Look.toy({ marked: true, fur: made.fur, scales: made.scales, bump: made.bump, rim: made.fur ? .16 : .10, rimCol: [.95, .92, .80], share: this.share })); k.bind(this.skeleton, new THREE.Matrix4()); k.frustumCulled = false; k.matrixAutoUpdate = false; this.group.add(k);
       this.M = new THREE.Matrix4(); this.L = made.at.map(() => new THREE.Matrix4()); this.hits = made.hits.map(([bone, r, a, b]) => ({ name: bone, bone: made.B[bone], r: r * this.size * (bone === 'head' && made.kind.head || 1), ra: V3(...a).sub(made.at[made.B[bone]]), rb: V3(...(b || a)).sub(made.at[made.B[bone]]), a: V3(), b: V3() }));
     }
     ease(k, v, rate, dt) { const n = this.now; return n[k] = n[k] === undefined ? v : damp(n[k], v, rate, dt); }
     set(bone, p, q, s = ONE) { this.L[this.made.B[bone]].compose(p, q, s); }
     hang(bone, p, q, x, y, z, k = 1) { const a = this.made.at[this.made.B[bone]]; return V3(x - a.x, y - a.y, z - a.z).multiplyScalar(k).applyQuaternion(q).add(p); }
     place(s) { const M = this.M.makeRotationY(s.yaw).scale(V3(this.size, this.size, this.size)).setPosition(s.x, s.y, s.z); this.bones.forEach((b, i) => b.matrixWorld.multiplyMatrices(M, this.L[i])); for (const h of this.hits) { h.a.copy(h.ra).applyMatrix4(this.bones[h.bone].matrixWorld); h.b.copy(h.rb).applyMatrix4(this.bones[h.bone].matrixWorld); } }
-    under(i, s, x, z, most, dt) { const S = this.size, sy = Math.sin(s.yaw), cy = Math.cos(s.yaw), g = s.ground === false ? 0 : clamp((Walk.floor(s.x + (x * cy + z * sy) * S, s.z + (z * cy - x * sy) * S, s.y + most * S, .05) - s.y) / S, -most, most); return this.feet[i] = damp(this.feet[i] || 0, g, 14, dt); }
+    under(i, s, x, z, most, dt) { const S = this.size, sy = Math.sin(s.yaw), cy = Math.cos(s.yaw), wx = s.x + (x * cy + z * sy) * S, wz = s.z + (z * cy - x * sy) * S, h = s.hole; let g = 0;
+      if (s.ground !== false) { let f = Walk.floor(wx, wz, s.y + most * S, .05); if (h && Math.hypot(wx - h.x, wz - h.z) < h.r * 1.25) f = Math.max(f, Here.ground(wx, wz)); g = clamp((f - s.y) / S, -most, most); }
+      return this.feet[i] = damp(this.feet[i] || 0, g, 14, dt); }
     struck(o, d, far, fat) { return People.Person.prototype.struck.call(this, o, d, far, fat); }
     mark(i, hit, color, size) { const a = this.made.at[hit.bone], p = V3(hit.x, hit.y, hit.z).applyMatrix4(new THREE.Matrix4().copy(this.bones[hit.bone].matrixWorld).invert()).add(a); this.share.marks.value[i].set(p.x, p.y, p.z, size / this.size); this.share.markCol.value[i].set(...Mold.lin(color)); }
     clean() { for (const m of this.share.marks.value) m.set(0, 0, 0, 0); }
@@ -204,5 +206,5 @@ const Beasts = (() => {
     }
     get middle() { return this.hits[0].a; }
   }
-  return { Dog, Hen, DOGS, HENS };
+  return { Dog, Hen, DOGS, HENS, kit: { Beast, Q, ONE, both, Bits, tilt, blend, tufts, feather, press, stepped } };
 })();

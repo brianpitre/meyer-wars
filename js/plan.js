@@ -55,6 +55,7 @@ const Plan = (() => {
     return { road: d, edges };
   })();
   const toRoad = (x, z) => look(road, M, FINE, x, z);
+  function holds(x, z, r) { if (toRoad(x, z) > -(r * 1.2 + .3)) return false; for (let k = 0; k < 10; k++) { const a = k / 10 * TAU, e = r * 1.3; if (toRoad(x + Math.sin(a) * e, z + Math.cos(a) * e) > -.3) return false; } return true; }
   const SHORE = [[44.4, 19.8], [45.2, 25.2], [49.4, 31.6], [54.4, 38.8], [60.7, 47.6], [68, 58], [78, 70], [94, 92], [104, 92], [104, 40], [104, -6], [96, -24], [87, -15], [80.5, -5.5], [77, 3], [75, 10.5], [71.4, 16.8], [66, 20.6], [60, 20.2], [55.4, 16.6], [51, 14.4], [47, 15.6]];
   const lakeEdge = (() => { const p = SHORE, n = p.length, out = [], at = (i, k) => p[(i + n) % n][k]; for (let i = 0; i < n; i++) { const m = Math.ceil(Math.hypot(at(i + 1, 0) - at(i, 0), at(i + 1, 1) - at(i, 1)) / .6); for (let j = 0; j < m; j++) { const t = j / m, f = k => .5 * (2 * at(i, k) + (at(i + 1, k) - at(i - 1, k)) * t + (2 * at(i - 1, k) - 5 * at(i, k) + 4 * at(i + 1, k) - at(i + 2, k)) * t * t + (3 * at(i, k) - at(i - 1, k) - 3 * at(i + 1, k) + at(i + 2, k)) * t * t * t); out.push([f(0), f(1)]); } } return out; })();
   const within = (poly, x, z) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [ax, az] = poly[i], [bx, bz] = poly[j]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) c = !c; } return c; };
@@ -103,5 +104,5 @@ const Plan = (() => {
   const limit = (() => { const L = LIMIT.length, segs = LIMIT.map((p, i) => [...LIMIT[(i + L - 1) % L], ...p]), n = Math.round(HALF * 2), g = new Float32Array((n + 1) ** 2); for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const x = i - HALF, z = j - HALF; let d = 1e9; for (const [ax, az, bx, bz] of segs) { const dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)); d = Math.min(d, Math.hypot(ax + dx * t - x, az + dz * t - z)); } g[j * (n + 1) + i] = within(LIMIT, x, z) ? d : -d; } return g; })();
   const LN = Math.round(HALF * 2), toLimit = (x, z) => look(limit, LN, 1, x, z);
   function fence(p) { for (let k = 0; k < 3; k++) { const d = toLimit(p.x, p.z); if (d >= 0) return; const e = .5, gx = toLimit(p.x + e, p.z) - toLimit(p.x - e, p.z), gz = toLimit(p.x, p.z + e) - toLimit(p.x, p.z - e), l = Math.hypot(gx, gz) || 1; p.x -= gx / l * d; p.z -= gz / l * d; } }
-  return { HALF, STEP, N, FINE, M, WIDE, CURB, STREETS, nearest, along, look, outline, even, toRoad, road, edges, toLake, lakeEdge, within, LOTS, BACK, WATER, land, base, profile, lift, lay, ground, box, LIMIT, toLimit, fence };
+  return { HALF, STEP, N, FINE, M, WIDE, CURB, STREETS, nearest, along, look, outline, even, toRoad, holds, keep: 1.25, road, edges, toLake, lakeEdge, within, LOTS, BACK, WATER, land, base, profile, lift, lay, ground, box, LIMIT, toLimit, fence };
 })();

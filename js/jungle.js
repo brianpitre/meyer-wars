@@ -39,6 +39,26 @@ const Jungle = (() => {
   const trailPic = inMeters(x => { for (const [w, a] of [[4.4, .16], [3.4, .24], [2.5, .40], [1.6, .6]]) { x.strokeStyle = `rgba(255,255,255,${a})`; x.lineWidth = w; for (const t of TRAILS) { x.beginPath(); new THREE.CatmullRomCurve3(t.map(([a2, b]) => V3(a2, 0, b))).getPoints(t.length * 8).forEach((p, i) => i ? x.lineTo(p.x, p.z) : x.moveTo(p.x, p.z)); x.stroke(); } } });
   const trailData = trailPic.getContext('2d').getImageData(0, 0, PX, PX).data;
   const trail = (x, z) => { const i = Math.floor((x + LAND / 2) * toPx), j = Math.floor((z + LAND / 2) * toPx); return i < 0 || j < 0 || i >= PX || j >= PX ? 0 : trailData[(j * PX + i) * 4] / 255; };
+  const ROADS = (() => {
+    const WIDE = 1.15, STREETS = {}, M = LAND; let grid = null;
+    TRAILS.forEach((t, i) => { const line = new THREE.CatmullRomCurve3(t.map(([a, b]) => V3(a, 0, b))).getPoints(t.length * 8).map(p => [p.x, p.z]), far = [0]; for (let k = 1; k < line.length; k++) far.push(far[k - 1] + Math.hypot(line[k][0] - line[k - 1][0], line[k][1] - line[k - 1][1])); STREETS['trail' + i] = { line, far, long: far[far.length - 1] }; });
+    function nearest(name, x, z) {
+      const s = STREETS[name], l = s.line; let best = null, bd = 1e9;
+      for (let i = 0; i < l.length - 1; i++) { const [ax, az] = l[i], dx = l[i + 1][0] - ax, dz = l[i + 1][1] - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)), px = ax + dx * t, pz = az + dz * t, d = (px - x) ** 2 + (pz - z) ** 2; if (d < bd) { bd = d; const L = Math.hypot(dx, dz); best = { x: px, z: pz, tx: dx / L, tz: dz / L, far: lerp(s.far[i], s.far[i + 1], t) }; } }
+      best.d = Math.sqrt(bd); best.side = Math.sign((x - best.x) * -best.tz + (z - best.z) * best.tx) || 1; return best;
+    }
+    function along(name, far, side = 0) { const s = STREETS[name]; let i = 1; while (i < s.far.length - 1 && s.far[i] < far) i++; const [ax, az] = s.line[i - 1], [bx, bz] = s.line[i], L = s.far[i] - s.far[i - 1], t = (far - s.far[i - 1]) / L, tx = (bx - ax) / L, tz = (bz - az) / L; return { x: lerp(ax, bx, t) - tz * side, z: lerp(az, bz, t) + tx * side, yaw: Math.atan2(tx, tz) }; }
+    const exact = (x, z) => { let d = 1e9; for (const n in STREETS) d = Math.min(d, nearest(n, x, z).d - WIDE); for (const [cx, cz, r] of FLAT) d = Math.min(d, Math.hypot(x - cx, z - cz) - r); return d; };
+    function toRoad(x, z) {
+      if (!grid) { grid = new Float32Array((M + 1) ** 2); for (let j = 0; j <= M; j++) for (let i = 0; i <= M; i++) grid[j * (M + 1) + i] = exact(i - M / 2, j - M / 2); }
+      const u = clamp(x + M / 2, 0, M - .001), v = clamp(z + M / 2, 0, M - .001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * (M + 1) + i; return lerp(lerp(grid[k], grid[k + 1], a), lerp(grid[k + M + 1], grid[k + M + 2], a), b);
+    }
+    function holds(x, z, r) {
+      if (toRoad(x, z) > -.4 || Math.max(Math.abs(x), Math.abs(z)) > EDGE - 4 || toRiver(x, z) < r * 1.3 + 1.6) return false; const y = ground(x, z); if (y < WATER + .25 || Math.abs(Walk.floor(x, z, y + .6, .2) - y) > .04) return false;
+      for (const [e, n] of [[r * 1.3, 12], [r * .85, 8], [r * .45, 5]]) for (let k = 0; k < n; k++) { const a = k / n * TAU + e, px = x + Math.sin(a) * e, pz = z + Math.cos(a) * e, h = ground(px, pz); if (Math.abs(h - y) > .30 || Math.abs(Walk.floor(px, pz, h + .6, .2) - h) > .04) return false; } return true;
+    }
+    return { STREETS, WIDE, nearest, along, toRoad, holds, keep: .45 };
+  })();
   class Site {
     constructor(x, y, z, ry = 0, k = 1) { Object.assign(this, { x, y, z, ry, k, c: Math.cos(ry), s: Math.sin(ry), m: place(x, y, z, { ry }).scale(V3(k, k, k)) }); }
     at(lx, lz) { const { k } = this; return [this.x + (lx * this.c + lz * this.s) * k, this.z + (lz * this.c - lx * this.s) * k]; }
@@ -131,7 +151,7 @@ const Jungle = (() => {
     for (const [x, z, r] of [[0, 0, 2], [0, 2.2, 2], [0, -2.2, 2], [1.4, 1.6, 1.6], [-1.4, 1.6, 1.6], [1.4, -1.6, 1.6], [-1.4, -1.6, 1.6], [-3.4, 0, 1.6], [3.4, 0, 1.6], [-5, 0, 1.6], [5, 0, 1.6], [6.4, 0, 1.3], [-6.4, 0, 1.3]]) shade.push([X + x, Z + z, r, 1.5]);
     shafts.push([X + .2, 4.4, Z + 1.2, .9, 11], [X + 1.7, .2, Z + 12, 1.1, 15], [X - 5, 1.6, Z + 9, .8, 14]);
   }
-  const glows = [];
+  const glows = [], COVERS = [];
   function glowcap(x, y, z, s) { glows.push([x, y, z, s]); }
   function jaguar(S) {
     const c = i => ({ color: mixHex('#8A826A', '#ADA387', hash2(i, 5)), moss: .45, uvs: .45, bevel: .06 });
@@ -173,7 +193,7 @@ const Jungle = (() => {
     const g = SHAPE.rock(seed, r > 1.1 ? 3 : detail, .34), m = place(x, y + top * (1 - sink * 2) * .5 + top * .18, z, { ry, sx, sy: top, sz });
     if (walk) { const p = g.attributes.position, v = V3(), far = new Map(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m); const h = v.y - y, d = Math.hypot(v.x - x, v.z - z), k = Math.round(Math.atan2(v.z - z, v.x - x) * 2.2), o = far.get(k); if (h < .1 || d < r * .86 + .14) continue; far.set(k, o && o.d > d ? { ...o, h: Math.max(o.h, h) } : { d, a: v.x - x, b: v.z - z, h: Math.max(h, o ? o.h : 0) }); } for (const { d, a, b, h } of far.values()) later('post', x + a * (d - .22) / d, z + b * (d - .22) / d, .25, y - 1, y + h + .06); }
     solid.add(g, m, { layer: 'rock', color: mixHex('#77725F', '#99927C', q()), moss, uvs: .4, dark: [y - .1, r * .9, .5] });
-    if (walk) Walk.post(x, z, r * .86, y - 1, y + top * (1 - sink) * 1.02 + top * .18);
+    if (walk) Walk.post(x, z, r * .86, y - 1, y + top * (1 - sink) * 1.02 + top * .18); else COVERS.push([x, z]);
   }
   function cliff() {
     const c = new THREE.CatmullRomCurve3([[-5, -52], [-1, -46.4], [3.5, -43], [7.5, -41.5], [11.3, -41], [16.7, -41], [20.5, -41.5], [24.5, -43.2], [29, -46.6], [33, -52]].map(([x, z]) => V3(x, 0, z))), cols = 84, up = 20, back = 6, P = [], U = [], I = [], w = up + back + 1, len = c.getLength();
@@ -499,10 +519,11 @@ const Jungle = (() => {
   function chart(x, z) { const n = noise2(x * .3, z * .3) * 8, p = clamp(trail(x, z)) * .8, w = smooth(.5, -.4, toRiver(x, z)), f = smooth(44.6, 46, Math.max(Math.abs(x), Math.abs(z))); return [[38, 150, 70, 16], [78, 118, 160, 34], [48, 72, 176, 24]].map(([a, b, c, d]) => lerp(lerp(lerp(a + n, b, p), c, w), d, f)); }
   return {
     key: 'jungle', name: 'Jungle', growing: 'Growing the jungle', label: 'A jungle with a stone temple, seen through your paintball goggles',
-    build, cull, ground, toWater: toRiver, toRiver, trail, fence, chart, parts: build, SPOTS, STARTS, WATER, EDGE, GIANTS, LAMPS, HALF, REACH: 47, surfaces: () => Paintbox.surfaces(), leaves: size => Paintbox.leaves(size),
+    build, cull, ground, toWater: toRiver, toRiver, trail, fence, chart, parts: build, SPOTS, STARTS, WATER, EDGE, GIANTS, LAMPS, HALF, REACH: 47, ROADS, FLAT, COVERS, surfaces: () => Paintbox.surfaces(), leaves: size => Paintbox.leaves(size),
     DAY: { sun: [.50, .80, .34], span: 62, land: LAND, fogAmt: .0118, sunCol: [4.9, 3.95, 2.60], skyCol: [.90, 1.15, 1.04], gndCol: [.46, .52, .29], fogCol: [.225, .40, .325], fogSun: [1.30, 1.12, .66], heaven: [1.085, 1.61, 1.68] },
     NIGHT: { night: true, see: 14, sun: [.50, .80, .34], span: 62, land: LAND, fogAmt: .0118, sunCol: [.36, .50, .78], skyCol: [.050, .078, .135], gndCol: [.020, .030, .034], fogCol: [.012, .022, .040], fogSun: [.07, .10, .17], heaven: [.010, .020, .055], toe: [0, .002, .006] },
     get LIGHTS() { const big = Look.glows(LAMPS); return [...big, ...glows.filter(([x, , z]) => !big.some(b => Math.hypot(b.x - x, b.z - z) < b.r * .7)).map(([x, y, z, s]) => ({ x, y: y + .2, z, r: 2.0 + s * 1.3, col: [.20, 1.0, .88] }))]; },
+    PIT: { rings: ['#4B4424', '#2C2416', '#3B2C1C', '#4A3521', '#7B4B2F', '#6E432A', '#603C27', '#67422B', '#6B452D', '#6B452D', '#6B452D', '#6B452D'], top: '#5E4A33', side: '#35271B' },
     STAGE: { x: 2, z: 15.2, yaw: 0 },
     MIDDLE: [2, 0],
     HEART: [2, 19.5], ROAM: 40,
