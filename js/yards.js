@@ -121,5 +121,6 @@ const Yards = (() => {
     return Paintbox.cutOuts(size, LEAF, draw, '#7C7F4C');
   }
   const DAY = { sun: [-.495, .737, .459], span: 80, land: 164, fogAmt: .0011, sunCol: [5.1, 4.6, 3.75], skyCol: [.76, .92, 1.26], gndCol: [.94, .80, .62], fogCol: [.27, .90, 3.15], fogSun: [1.5, 1.45, 1.3], heaven: [.080, .37, 2.25], toe: [.002, .002, .003] };
-  return { DAY, LAYER, MEAN, SPAN, LEAF: Paintbox.spots(LEAF), surfaces, leaves };
+  const NIGHT = { night: true, see: 22, sun: DAY.sun, span: DAY.span, land: DAY.land, fogAmt: .0034, sunCol: [.20, .29, .48], skyCol: [.033, .052, .098], gndCol: [.019, .023, .029], fogCol: [.014, .024, .050], fogSun: [.07, .10, .17], heaven: [.008, .017, .050], toe: [.001, .002, .004] };
+  return { DAY, NIGHT, LAYER, MEAN, SPAN, LEAF: Paintbox.spots(LEAF), surfaces, leaves };
 })();

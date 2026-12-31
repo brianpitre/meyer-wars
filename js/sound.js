@@ -34,12 +34,47 @@ const Sound = (() => {
     const t = ac.currentTime + at, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = hiss; s.loop = long > .7; f.type = type; f.frequency.setValueAtTime(freq, t); f.Q.value = q; if (to) f.frequency.exponentialRampToValueAtTime(to, t + long);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(vol * .012, t + long); g.gain.linearRampToValueAtTime(0, t + long + .025); s.connect(f); f.connect(g); g.connect(out); s.start(t, Math.random() * 1.2, long + .05);
   }
+  const WOOF = { pitch: [[0, .76], [.2, 1], [1, .6]], loud: [[0, 0], [.07, 1], [.28, .9], [1, .07]] }; let grit = null;
+  function voice(out, at, { f = 440, long = .17, vol = .5, size = 1, rough = .6, air = .5, pitch = WOOF.pitch, loud = WOOF.loud, open = 1, rattle = 0, wobble = 0, thump = 0, slap = .22 } = {}) {
+    if (!grit) { grit = new Float32Array(513); for (let i = 0; i < 513; i++) grit[i] = Math.tanh((i / 256 - 1) * 2.4) / Math.tanh(2.4); }
+    const t = ac.currentTime + at, end = t + long, stop = end + .12, mix = ac.createGain(), sum = ac.createGain(), bite = ac.createWaveShaper(), env = ac.createGain(); bite.curve = grit;
+    const shake = ac.createBufferSource(), slow = ac.createBiquadFilter(), bend = ac.createGain(), swell = ac.createGain(), fc = 90 + 260 * rough, rms = .577 * Math.sqrt(fc / (ac.sampleRate / 2));
+    shake.buffer = hiss; shake.loop = true; slow.type = 'lowpass'; slow.frequency.value = fc; slow.Q.value = .5; bend.gain.value = rough * 115 / rms; swell.gain.value = rough * .3 / rms; shake.connect(slow); slow.connect(bend); slow.connect(swell); swell.connect(mix.gain); shake.start(t, Math.random() * 1.5); shake.stop(stop);
+    for (const [k, v] of [[1, 1], [.5, .55 * rough]]) {
+      if (v <= 0) continue; const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sawtooth'; g.gain.value = v * .5; o.frequency.setValueAtTime(f * pitch[0][1] * k, t); for (const [u, p] of pitch.slice(1)) o.frequency.exponentialRampToValueAtTime(f * p * k, t + u * long); bend.connect(o.detune);
+      if (wobble) { const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = 5.6; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(wobble, t + long * .45); l.connect(lg); lg.connect(o.detune); l.start(t); l.stop(stop); }
+      o.connect(g); g.connect(mix); o.start(t); o.stop(stop);
+    }
+    { const s = ac.createBufferSource(), g = ac.createGain(), a = air * .5; s.buffer = hiss; s.loop = true; g.gain.setValueAtTime(a * 2.2, t); g.gain.exponentialRampToValueAtTime(a + .0001, t + .022); g.gain.setValueAtTime(a, end - long * .3); g.gain.linearRampToValueAtTime(a * 1.5, end); s.connect(g); g.connect(mix); s.start(t, Math.random() * 1.5); s.stop(stop); }
+    if (rattle) { const l = ac.createOscillator(), lg = ac.createGain(); l.type = 'sawtooth'; l.frequency.value = rattle; lg.gain.value = .46; mix.gain.value = .54; l.connect(lg); lg.connect(mix.gain); l.start(t); l.stop(stop); }
+    [[540, 4, 1], [1480, 6, .62], [2700, 7, .34]].forEach(([hz, q, g], i) => {
+      const b = ac.createBiquadFilter(), bg = ac.createGain(), z = hz / size; b.type = 'bandpass'; b.Q.value = q; bg.gain.value = g;
+      if (i) b.frequency.value = z * (1 + .08 * open); else { b.frequency.setValueAtTime(z * .7, t); b.frequency.linearRampToValueAtTime(z * (1 + .6 * open), t + Math.min(long * .3, .07)); b.frequency.linearRampToValueAtTime(z * .72, end); }
+      mix.connect(b); b.connect(bg); bg.connect(sum);
+    });
+    { const b = ac.createBiquadFilter(), bg = ac.createGain(); b.type = 'lowpass'; b.frequency.value = Math.max(170, f * 1.4); b.Q.value = .8; bg.gain.value = .22; mix.connect(b); b.connect(bg); bg.connect(sum); }
+    sum.gain.value = 2.6 * (1 + rough); sum.connect(bite); bite.connect(env); env.connect(out);
+    env.gain.setValueAtTime(0, t); for (const [u, v] of loud.slice(1)) env.gain.linearRampToValueAtTime(vol * v, t + u * long); env.gain.linearRampToValueAtTime(0, end + .05);
+    if (slap) { const d = ac.createDelay(.3), df = ac.createBiquadFilter(), dg = ac.createGain(); d.delayTime.value = any(.085, .125); df.type = 'lowpass'; df.frequency.value = 1700; dg.gain.value = slap; env.connect(d); d.connect(df); df.connect(dg); dg.connect(out); }
+    if (thump) tone(out, 72 / Math.sqrt(size / 2), at, .24, { to: 36, vol: thump, attack: .012 });
+  }
+  const BAY = { pitch: [[0, .66], [.10, 1.06], [.55, 1.2], [.8, 1.12], [1, .8]], loud: [[0, 0], [.05, 1], [.2, .8], [.7, .92], [1, .07]] };
+  const VOICE = {
+    mutt:      { f: 440,  long: .17,  size: 1,    rough: .65, air: .55, n: [2, 3], gap: .27 },
+    mop:       { f: 660,  long: .12,  size: .72,  rough: .45, air: .5,  n: [2, 4], gap: .20 },
+    flyer:     { f: 520,  long: .15,  size: .88,  rough: .5,  air: .5,  n: [2, 3], gap: .24 },
+    hound:     { f: 330,  long: .5,   size: 1.2,  rough: .38, air: .32, n: [1, 2], gap: .66, open: .8, ...BAY },
+    shepherd:  { f: 330,  long: .19,  size: 1.3,  rough: .85, air: .65, n: [2, 3], gap: .30 },
+    dane:      { f: 190,  long: .27,  size: 1.75, rough: .8,  air: .6,  n: [1, 2], gap: .5, thump: .22 },
+    chihuahua: { f: 1080, long: .085, size: .5,   rough: .35, air: .4,  n: [3, 5], gap: .13 },
+    marley:    { f: 120,  long: .38,  size: 2.6,  rough: .9,  air: .7,  n: [1, 1], gap: .7, thump: .6, vol: .6 },
+  };
   function from(x, z, vol = 1, near = 7) {
     if (!ac || ac.state === 'closed') return null; if (x === null) { if (vol === 1) return sfx; const g = ac.createGain(); g.gain.value = vol; g.connect(sfx); return g; }
     const dx = x - ear.x, dz = z - ear.z, d = Math.hypot(dx, dz), v = vol / (1 + (d / near) ** 1.7); if (v < .008) return null; const g = ac.createGain(), f = ac.createBiquadFilter(), side = -Math.sin(Math.atan2(dx, dz) - ear.yaw) * smooth(.3, 3, d); g.gain.value = v; f.type = 'lowpass'; f.frequency.value = 16000 / (1 + d / 9); f.Q.value = .3; g.connect(f);
     if (ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = clamp(side * .85, -1, 1); f.connect(p); p.connect(sfx); } else f.connect(sfx); return g;
   }
-  const LOUD = { rookie: 4.55, howler: 8.23, piranha: 1.96, harpy: 6.5, coconut: 1.09, splat: 7.9, hitThem: 1.61, outThem: 1.51, hurt: 1.46, whizz: 7.12, take: 1.53, swap: 5.07, dirt: 29.5, stone: 14.6, wood: 5.32, metal: 8.0, water: 4.7, jump: 4.32, land: .74, hum: 2.82, click: 12.76, pick: 1.76, count: 4.07, plop: 6.29, shield: 40, win: 0.57, lose: 0.41, leaf: 17.58, dry: 19.77, clack: 8.18, lift: 1.3, sizzle: .65, hello: 1.07, tune: .80, hey: 4.16, uhoh: .77, rumble: 1.48, zap: .84, bark: 2.0, yip: 1.0, lick: 1.17, cluck: .55, squawk: .75, flap: 2.14, word: 1.13, page: .80, growl: .73, howl: 1, bite: 2.13, heal: 1, power: 1, powerEnd: 1.08, squeak: 1.16, crack: 3.07, tick: 7.32, cave: 1, stomp: 1 };
+  const LOUD = { rookie: 4.55, howler: 8.23, piranha: 1.96, harpy: 6.5, coconut: 1.09, splat: 7.9, hitThem: 1.61, outThem: 1.51, hurt: 1.46, whizz: 7.12, take: 1.53, swap: 5.07, dirt: 29.5, stone: 14.6, wood: 5.32, metal: 8.0, water: 4.7, jump: 4.32, land: .74, hum: 2.82, click: 12.76, pick: 1.76, count: 4.07, plop: 6.29, shield: 40, win: 0.57, lose: 0.41, leaf: 17.58, dry: 19.77, clack: 8.18, lift: 1.3, sizzle: .65, hello: 1.07, tune: .80, hey: 4.16, uhoh: .77, rumble: 1.48, zap: .84, bark: .84, yip: .39, lick: 1.17, cluck: .55, squawk: .75, flap: 2.14, word: 1.13, page: .80, growl: .63, howl: .43, bite: 2.13, heal: 1, power: 1, powerEnd: 1.08, squeak: 1.16, crack: 3.07, tick: 7.32, cave: 1, stomp: 1, squish: .62, unstick: .76, buzz: .66, spray: .78, sneeze: 1 };
   const make = (fn, vol = 1, near = 7) => { const f = (x = null, z = 0, ...rest) => { if (!ac) return; const o = from(x, z, vol * (LOUD[f.id] ?? 1), near); if (o) fn(o, ...rest); }; return f; }, any = (a, b) => a + Math.random() * (b - a);
   const GUN = {
     rookie(o) { const k = any(.94, 1.06); puff(o, 0, .06, { vol: .60, freq: 1500 * k, q: .7, to: 420 }); tone(o, 340 * k, 0, .09, { to: 92, vol: .62 }); puff(o, .010, .12, { vol: .15, freq: 5200, q: .5, to: 2200 }); },
@@ -91,14 +126,14 @@ const Sound = (() => {
     }, 1, 40),
   });
   Object.assign(play, {
-    bark: make((o, deep = 1) => { const k = deep * any(.95, 1.06); tone(o, 250 * k, 0, .13, { to: 460 * k, vol: .34, type: 'sawtooth', attack: .008, bend: .035 }); tone(o, 450 * k, .035, .11, { to: 190 * k, vol: .42, type: 'sawtooth', attack: .006 }); tone(o, 900 * k, .03, .08, { to: 420 * k, vol: .16, attack: .008 }); puff(o, 0, .12, { vol: .44, freq: 1050 * k, q: 1.1, to: 520 * k, attack: .008 }); }, 1, 9),
-    yip: make((o, deep = 1) => { const k = deep * any(.95, 1.06); tone(o, 780 * k, 0, .09, { to: 1500 * k, vol: .30, type: 'triangle', attack: .01, bend: .06 }); tone(o, 1500 * k, .08, .15, { to: 760 * k, vol: .30, type: 'triangle', attack: .01 }); puff(o, 0, .10, { vol: .09, freq: 2600 * k, q: 1.5 }); }, 1, 9),
+    bark: make((o, v = 'mutt', i = 0) => { const V = typeof v === 'number' ? { ...VOICE.mutt, f: VOICE.mutt.f * v, size: 1 / v } : VOICE[v] || VOICE.mutt, k = any(.95, 1.05) * (i ? any(.9, .98) : 1); voice(o, 0, { ...V, f: V.f * k, long: V.long * any(.9, 1.12), rough: V.rough * any(.85, 1.15), vol: (V.vol || .5) * (i ? any(.72, .92) : 1) }); }, 1, 9),
+    yip: make((o, deep = 1) => { voice(o, 0, { f: 1000 * deep * any(.95, 1.07), long: any(.15, .21), size: .82 / deep, rough: .14, air: .22, open: 1.2, pitch: [[0, .72], [.2, 1.22], [1, .5]], loud: [[0, 0], [.06, 1], [.4, .75], [1, .05]] }); }, 1, 9),
     lick: make(o => { puff(o, 0, .20, { vol: .36, freq: 620, q: 1.5, to: 2500, attack: .05 }); puff(o, .10, .09, { vol: .22, freq: 1500, q: 2.2, to: 3400, attack: .02 }); tone(o, any(300, 380), .15, .06, { to: any(820, 1000), vol: .16 }); }),
     cluck: make(o => { const f = any(430, 520), n = 2 + Math.floor(Math.random() * 3); let t = 0; for (let i = 0; i < n; i++) { const last = i === n - 1 && n > 2; tone(o, f * 1.25, t, last ? .16 : .055, { to: f * (last ? 1.75 : .82), vol: .20, type: 'sawtooth', attack: .006, bend: last ? .05 : .05 }); puff(o, t, last ? .12 : .045, { vol: .16, freq: f * 2.6, q: 2.5, attack: .005 }); t += any(.15, .25); } }, 1, 6),
     squawk: make(o => { const f = any(560, 680); tone(o, f * .8, 0, .07, { to: f, vol: .18, type: 'sawtooth', attack: .008 }); tone(o, f * 1.2, .09, .30, { to: f * 2.0, vol: .26, type: 'sawtooth', attack: .015, bend: .10 }); tone(o, f * 2.45, .10, .24, { to: f * 3.4, vol: .07, type: 'sawtooth', attack: .02, bend: .10 }); puff(o, .09, .26, { vol: .22, freq: f * 3.2, q: 2, to: f * 2.4, attack: .015 }); }, 1, 8),
     flap: make(o => { for (let i = 0; i < 7; i++) puff(o, i * .078 + Math.random() * .012, .065, { vol: .30 * (1 - i / 9), freq: any(520, 760), q: .8, to: 260, attack: .012 }); }, 1, 6),
-    growl: make(o => { const f = any(62, 72); tone(o, f, 0, 1.0, { to: f * .82, vol: .5, type: 'sawtooth', attack: .12 }); tone(o, f * 1.5, 0, .95, { to: f * 1.28, vol: .26, type: 'sawtooth', attack: .15 }); tone(o, f * 2.02, .05, .8, { to: f * 1.7, vol: .12, type: 'square', attack: .2 }); puff(o, 0, 1.0, { vol: .5, type: 'lowpass', freq: 420, q: 2.5, to: 240, attack: .15 }); for (let i = 0; i < 9; i++) puff(o, .08 + i * .095, .07, { vol: .22, freq: 300, q: 3, to: 180, attack: .01 }); }, 1, 14),
-    howl: make(o => { const f = any(215, 240); tone(o, f, 0, .5, { to: f * 1.95, vol: .30, type: 'triangle', attack: .09, bend: .42 }); tone(o, f * 1.95, .42, 1.15, { to: f * 1.6, vol: .34, type: 'triangle', attack: .06, bend: 1.1 }); tone(o, f * 3.9, .45, .9, { to: f * 3.2, vol: .05, attack: .1 }); puff(o, .1, 1.3, { vol: .08, freq: f * 2, q: 4, to: f * 1.6, attack: .3 }); }, 1, 14),
+    growl: make(o => { voice(o, 0, { f: any(74, 86), long: 1.05, size: 2.3, rough: 1, air: .75, rattle: any(23, 29), open: .35, pitch: [[0, .88], [.55, 1.06], [1, .84]], loud: [[0, 0], [.14, .55], [.72, 1], [1, .12]] }); }, 1, 14),
+    howl: make(o => { voice(o, 0, { f: any(285, 315), long: 1.7, size: 1.7, rough: .1, air: .12, wobble: 16, open: .45, vol: .45, pitch: [[0, .6], [.2, .97], [.7, 1.03], [1, .78]], loud: [[0, 0], [.08, .6], [.28, 1], [.8, .88], [1, .06]] }); }, 1, 14),
     bite: make(o => { puff(o, 0, .05, { vol: .5, freq: 2400, q: 1.2, to: 900 }); tone(o, 520, 0, .06, { to: 180, vol: .3, type: 'square', attack: .002 }); puff(o, .03, .11, { vol: .34, freq: 700, q: .9, to: 300, attack: .005 }); tone(o, 140, .02, .12, { to: 70, vol: .4, attack: .004 }); }),
     heal: make(o => { [392, 523, 659, 784, 1047].forEach((f, i) => tone(o, f, i * .07, .32, { vol: .16, attack: .01 })); tone(o, 1568, .36, .5, { vol: .07, attack: .02 }); puff(o, 0, .5, { vol: .06, freq: 5200, q: .8, to: 8000, attack: .2 }); }),
     power: make(o => { [330, 440, 554, 659, 880, 1109].forEach((f, i) => tone(o, f, i * .045, .22, { vol: .16, type: 'square', attack: .005 })); tone(o, 220, 0, .5, { to: 880, vol: .14, type: 'sawtooth', attack: .02, bend: .4 }); puff(o, .25, .3, { vol: .12, freq: 3000, q: 1, to: 7000, attack: .05 }); }),
@@ -108,6 +143,11 @@ const Sound = (() => {
     tick: make(o => { puff(o, 0, .035, { vol: .4, freq: any(2200, 3800), q: 2.2, to: 900, attack: .001 }); puff(o, any(.04, .09), .03, { vol: .22, freq: any(1500, 2600), q: 2, attack: .001 }); }, 1, 9),
     cave: make(o => { puff(o, 0, 1.3, { vol: .8, type: 'lowpass', freq: 260, q: .8, to: 70, attack: .02 }); tone(o, 82, 0, .7, { to: 36, vol: .6, attack: .006 }); for (let i = 0; i < 12; i++) puff(o, .05 + i * any(.05, .09), .08, { vol: .34 * (1 - i / 16), freq: any(500, 1900), q: 1.3, to: 260, attack: .002 }); }, 1, 16),
     stomp: make(o => { tone(o, 95, 0, .5, { to: 30, vol: .8, attack: .004 }); puff(o, 0, .6, { vol: .6, type: 'lowpass', freq: 320, q: .7, to: 80, attack: .004 }); puff(o, 0, .12, { vol: .3, freq: 1200, q: .8, to: 400 }); }, 1, 16),
+    squish: make(o => { puff(o, 0, .17, { vol: .55, type: 'lowpass', freq: 950, q: 3, to: 210, attack: .012 }); tone(o, 185, .01, .15, { to: 60, vol: .45, attack: .008 }); puff(o, .10, .15, { vol: .38, freq: 480, q: 4, to: 1500, attack: .035 }); tone(o, 118, .13, .10, { to: 290, vol: .18, attack: .02, bend: .08 }); }),
+    unstick: make(o => { puff(o, 0, .13, { vol: .38, freq: 380, q: 5, to: 1900, attack: .05 }); tone(o, 230, .09, .07, { to: 640, vol: .34, attack: .004, bend: .05 }); puff(o, .11, .03, { vol: .28, freq: 2600, q: 1.5 }); }),
+    buzz: make(o => { const f = any(165, 215); for (const [k, v] of [[1, .16], [2.02, .10], [3.07, .05]]) tone(o, f * k, 0, any(.4, .7), { to: f * k * any(.88, 1.14), vol: v, type: 'sawtooth', attack: .09 }); }, 1, 4),
+    spray: make(o => { tone(o, 1500, 0, .018, { vol: .10, type: 'square' }); puff(o, .01, .95, { vol: .42, freq: 6800, q: .7, to: 5200, attack: .03 }); puff(o, .01, .85, { vol: .22, freq: 3100, q: .9, to: 2300, attack: .04 }); puff(o, .02, .5, { vol: .10, type: 'lowpass', freq: 900, q: .7, attack: .05 }); }),
+    sneeze: make(o => { puff(o, 0, .42, { vol: .16, freq: 520, q: 2.2, to: 1250, attack: .3 }); puff(o, .46, .36, { vol: .20, freq: 640, q: 2.2, to: 1500, attack: .28 }); puff(o, .93, .5, { vol: .95, freq: 1900, q: .7, to: 380, attack: .008 }); puff(o, .93, .7, { vol: .5, type: 'lowpass', freq: 520, q: .8, to: 140, attack: .01 }); tone(o, 150, .93, .42, { to: 58, vol: .55, type: 'sawtooth', attack: .01 }); tone(o, 300, .93, .2, { to: 120, vol: .22, type: 'sawtooth', attack: .008 }); }, 1, 16),
     word: make(o => { const f = any(300, 380); [1, 1.26, 1.12].forEach((k, i) => tone(o, f * k, i * .055, .06, { vol: .10, type: 'triangle', attack: .008 })); }),
     page: make(o => { puff(o, 0, .20, { vol: .22, freq: 3200, q: .7, to: 1500, attack: .05 }); puff(o, .12, .10, { vol: .20, freq: 5200, q: .8, to: 2600, attack: .02 }); }),
   });
@@ -133,6 +173,12 @@ const Sound = (() => {
     o => { const f = any(480, 540); for (const [t, l, k] of [[0, .22, 1], [.24, .42, 1.28], [.92, .34, 1], [1.40, .34, 1], [1.88, .34, 1]]) tone(o, f * k, t, l, { to: f * k * .96, vol: .13, attack: .05 }); },
     o => { for (let i = 0; i < 3; i++) { puff(o, i * .30, .17, { vol: .10, freq: 1500, q: 4, to: 1150, attack: .012 }); tone(o, 760, i * .30, .17, { to: 610, vol: .035, type: 'sawtooth', attack: .012 }); } },
   ] };
+  CALLS.night = [
+    o => { const f = any(300, 345); for (const [t, l] of [[0, .26], [.42, .15], [.62, .30], [1.24, .34], [1.84, .42]]) tone(o, f, t, l, { to: f * .93, vol: .13, attack: .06 }); },
+    o => { const f = any(4300, 4900), n = 2 + Math.floor(Math.random() * 3); for (let k = 0; k < n; k++) for (let i = 0; i < 3; i++) tone(o, f, k * .62 + i * .052, .034, { vol: .06, attack: .006 }); },
+    o => { const f = any(1900, 2300), n = 5 + Math.floor(Math.random() * 6); for (let i = 0; i < n; i++) tone(o, f, i * .21, .09, { to: f * 1.22, vol: .07, attack: .015 }); },
+    o => { const f = any(4300, 4900), n = 2 + Math.floor(Math.random() * 3); for (let k = 0; k < n; k++) for (let i = 0; i < 3; i++) tone(o, f * 1.07, k * .55 + i * .048, .030, { vol: .05, attack: .006 }); },
+  ];
   const dog = o => { const n = 2 + Math.floor(Math.random() * 3); let t = 0; for (let i = 0; i < n; i++) { tone(o, any(330, 370), t, .13, { to: 210, vol: .20, type: 'sawtooth', attack: .012 }); puff(o, t, .11, { vol: .16, freq: 900, q: 1.1, to: 480, attack: .01 }); t += any(.28, .46); } };
   const T = {
     low: (t, v) => { tone(drums, 118, t, .34, { to: 58, vol: .85 * v, bend: .12 }); puff(drums, t, .03, { vol: .10 * v, freq: 700, q: .8 }); }, mid: (t, v) => tone(drums, 205, t, .20, { to: 138, vol: .48 * v, bend: .08 }), high: (t, v) => tone(drums, 330, t, .12, { to: 262, vol: .32 * v, bend: .05 }),
@@ -147,10 +193,10 @@ const Sound = (() => {
   }
   function tick(dt, x, z, yaw, danger = 0, grill = null) {
     ear.x = x; ear.z = z; ear.yaw = yaw; if (!ac || ac.state !== 'running') return; heat = damp(heat, danger, danger > heat ? 2.2 : .5, dt); N.t = (N.t || 0) - dt; drum();
-    if (N.t < 0) { N.t = .15; const t = ac.currentTime, h = Here.HEAR, f = h.falls ? Math.hypot(x - h.falls[0], z - h.falls[1]) : 999, r = Math.max(0, Here.toWater(x, z)); N.falls.gain.setTargetAtTime(.40 / (1 + (f / 7) ** 1.7), t, .2); N.spray.gain.setTargetAtTime(.16 / (1 + (f / 5) ** 2), t, .2); N.river.gain.setTargetAtTime(h.water / (1 + (r / 4) ** 1.6), t, .2); N.bugs.gain.setTargetAtTime(h.bugs, t, .3); air.gain.setTargetAtTime(mood === 'off' ? 0 : mood === 'title' ? .55 : .85, t, .6); const s = grill ? Math.hypot(x - grill.x, z - grill.z) : 99; N.grill.gain.setTargetAtTime(s < 26 ? .10 / (1 + (s / 2.6) ** 1.9) : 0, t, .2); N.close = s; }
+    if (N.t < 0) { N.t = .15; const t = ac.currentTime, h = Here.HEAR, f = h.falls ? Math.hypot(x - h.falls[0], z - h.falls[1]) : 999, r = Math.max(0, Here.toWater(x, z)); N.falls.gain.setTargetAtTime(.40 / (1 + (f / 7) ** 1.7), t, .2); N.spray.gain.setTargetAtTime(.16 / (1 + (f / 5) ** 2), t, .2); N.river.gain.setTargetAtTime(h.water / (1 + (r / 4) ** 1.6), t, .2); N.bugs.gain.setTargetAtTime(World.night ? Math.max(h.bugs * 1.2, .75) : h.bugs, t, .3); air.gain.setTargetAtTime(mood === 'off' ? 0 : mood === 'title' ? .55 : .85, t, .6); const s = grill ? Math.hypot(x - grill.x, z - grill.z) : 99; N.grill.gain.setTargetAtTime(s < 26 ? .10 / (1 + (s / 2.6) ** 1.9) : 0, t, .2); N.close = s; }
     if (N.close < 9 && mood !== 'off' && (N.pop -= dt) < 0) { N.pop = any(.15, 1.1); const o = from(grill?.x ?? x, grill?.z ?? z, 1, 4); if (o) puff(o, 0, .018, { vol: any(.2, .7), freq: any(3000, 7000), q: 2.5 }); }
-    if ((N.bird -= dt) < 0) { N.bird = any(1.6, 6.5); const a = Math.random() * TAU, d = any(9, 30), o = from(x + Math.cos(a) * d, z + Math.sin(a) * d, mood === 'title' ? 1.1 : 1.7, 9); if (o) (Here.HEAR.dog && Math.random() < .07 ? dog : pick(CALLS[Here.HEAR.birds]))(o); }
+    if ((N.bird -= dt) < 0) { N.bird = any(1.6, 6.5); const a = Math.random() * TAU, d = any(9, 30), o = from(x + Math.cos(a) * d, z + Math.sin(a) * d, mood === 'title' ? 1.1 : 1.7, 9); if (o) (Here.HEAR.dog && Math.random() < .07 ? dog : pick(CALLS[World.night ? 'night' : Here.HEAR.birds]))(o); }
   }
   function set(v) { on = v; if (ac) { build.all.gain.setTargetAtTime(on ? 1 : 0, ac.currentTime, .03); } asMedia(); if (on) start(); }
-  return { start, hush, play, tick, set, build, LOUD, get on() { return on; }, get state() { return ac ? ac.state : 'none'; }, set mood(m) { mood = m; }, get mood() { return mood; }, get ac() { return ac; } };
+  return { start, hush, play, tick, set, build, LOUD, VOICE, get on() { return on; }, get state() { return ac ? ac.state : 'none'; }, set mood(m) { mood = m; }, get mood() { return mood; }, get ac() { return ac; } };
 })();

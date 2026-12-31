@@ -65,7 +65,7 @@ const Pits = (() => {
   }
   const STREETS = Object.keys(Plan.STREETS);
   function fits(x, z, r, ok) {
-    if (Plan.toRoad(x, z) > -(r * 1.2 + .3) || at(x, z, r * 1.3 + 1.2)) return false; for (const [cx, cz] of Here.COVERS || []) if (Math.hypot(x - cx, z - cz) < r * 1.3 + .7) return false; for (const p of list) if (p.stage === 'patch' && Math.hypot(x - p.x, z - p.z) < (p.r + r) * 1.2) return false;
+    if (Plan.toRoad(x, z) > -(r * 1.2 + .3) || at(x, z, r * 1.3 + 1.2) || on.clear && !on.clear(x, z, r)) return false; for (const [cx, cz] of Here.COVERS || []) if (Math.hypot(x - cx, z - cz) < r * 1.3 + .7) return false; for (const p of list) if (p.stage === 'patch' && Math.hypot(x - p.x, z - p.z) < (p.r + r) * 1.2) return false;
     for (let k = 0; k < 10; k++) { const a = k / 10 * TAU, e = r * 1.3, px = x + Math.sin(a) * e, pz = z + Math.cos(a) * e; if (Plan.toRoad(px, pz) > -.3 || Walk.floors(px, pz).length > 1 || Walk.floors(x + Math.sin(a) * e * .5, z + Math.cos(a) * e * .5).length > 1) return false; }
     probe.x = x; probe.y = Here.ground(x, z); probe.z = z; if (Walk.push(probe, r * 1.25, 2, .05)) return false; return !ok || ok(x, z, r);
   }

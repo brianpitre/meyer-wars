@@ -1,24 +1,25 @@
 const Look = (() => {
-  const SUN = V3(.50, .80, .34).normalize();
+  const SUN = V3(.50, .80, .34).normalize(), MUSHROOM = [.26, 1.30, 1.15];
   const U = {
-    time: { value: 0 }, exposure: { value: 1 }, sunDir: { value: SUN },
+    time: { value: 0 }, exposure: { value: 1 }, sunDir: { value: SUN }, night: { value: 0 },
     sunCol: { value: V3() }, skyCol: { value: V3() }, gndCol: { value: V3() }, thin: { value: 1 },
     fogCol: { value: V3() }, fogSun: { value: V3() }, heaven: { value: V3() }, toe: { value: V3() }, fogAmt: { value: .01 }, sunTop: { value: 1 }, land: { value: 104 },
-    lamps: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, .1)) },
+    lamps: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -99, 0, .1)) }, lampCol: { value: Array.from({ length: 8 }, () => V3(...MUSHROOM)) },
     sunMap: { value: null }, sunMat: { value: new THREE.Matrix4() }, sunStep: { value: .0009 },
     mats: { value: null }, leaves: { value: null }, splats: { value: null }, ground: { value: null }, open: { value: null }, env: { value: null },
     who: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, -99, 0, 0)) },
     capA: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, -99, 0, .01)) }, capB: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, -98, 0, 0)) },
     push: { value: [0, 1, 2].map(() => new THREE.Vector4(0, -99, 0, 0)) },
     pits: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) }, pitHow: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) },
+    haze: { value: new THREE.Vector4(0, -999, 0, 1) }, hazeHow: { value: new THREE.Vector4(1, 1, 1, 0) },
     camp: { value: new THREE.Vector4(0, -999, 1, 0) }, campHigh: { value: 0 }, campPic: { value: null },
   };
   const LIB =  `
-    uniform float time, exposure, fogAmt, sunStep, land;
+    uniform float time, exposure, fogAmt, sunStep, land, night;
     uniform vec3 sunDir, sunCol, skyCol, gndCol, fogCol, fogSun, toe;
     uniform highp sampler2DShadow sunMap; uniform mat4 sunMat;
     uniform sampler2D open; uniform samplerCube env;
-    uniform vec4 who[4], capA[12], capB[12], lamps[6];
+    uniform vec4 who[4], capA[12], capB[12], lamps[8], haze, hazeHow; uniform vec3 lampCol[8];
     uniform vec4 pits[4], pitHow[4]; float pitEdge(float a, float s) { return 1. + .08 * sin(3. * a + s) + .05 * sin(5. * a + s * 2.3) + .03 * sin(8. * a + s * 4.1); }      // the ragged edge of a pothole: how far out it is in each direction
     varying vec3 vP;
     float h2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -79,12 +80,22 @@ const Look = (() => {
     // how open the treetops are above this spot
     float sky(vec3 p) { return mix(texture2D(open, p.xz / land + .5).r, 1., smoothstep(5., 13., p.y)); }
 
+    // dog spray hanging in the air: a low dome of it. The more of it lies between you and a thing, the more of its color the thing takes: less so from inside, where you have to see out.
+    // And whatever its edge touches (the street, a car, a dog) shows a band of it there, so you can see where it ends. d: which way you are looking. far: how far off the thing is
+    vec3 hazed(vec3 c, vec3 d, float far) {
+      if (hazeHow.w <= 0.) return c;
+      vec3 o = (cameraPosition - haze.xyz) * vec3(1., 1.7, 1.), e = d * vec3(1., 1.7, 1.), p = o + e * far;
+      float a = dot(e, e), b = dot(o, e), h = b * b - a * (dot(o, o) - haze.w * haze.w), k = 0.;
+      if (h > 0.) { h = sqrt(h); float t0 = max((-b - h) / a, 0.), t1 = min((-b + h) / a, far); if (t1 > t0) k = (1. - exp(-(t1 - t0) * .14)) * mix(.5, 1., smoothstep(.7, 1.15, length(o) / haze.w)); }
+      float q = length(p) / haze.w, rim = smoothstep(.80, .985, q) * (1. - smoothstep(.985, 1.05, q)) * (.72 + .28 * sin(atan(p.z, p.x) * 13. + time * 1.4));
+      return mix(c, hazeHow.rgb * (skyCol * .9 + sunCol * .16 + night * .20), max(k, rim * .62) * hazeHow.w);      // at night it glows a little, or nobody could tell where it ends
+    }
     vec3 mist(vec3 c) {
       vec3 d = vP - cameraPosition; float far = length(d); d /= far;
       float low = exp(-max(vP.y + .4, 0.) * .16);
       float f = 1. - exp(-pow(far * fogAmt * mix(.80, 1.25, low), 1.55));
       vec3 fc = mix(fogCol, fogSun, .62 * pow(max(dot(d, sunDir), 0.), 5.)) * (1. + .5 * smoothstep(.0, .55, d.y));
-      return mix(c, fc, min(f, .97));
+      return hazed(mix(c, fc, min(f, .97)), d, far);
     }
     vec3 film(vec3 c) {
       c *= exposure * 1.05;
@@ -108,15 +119,15 @@ const Look = (() => {
       #else
         vec3 low = gndCol;
       #endif
-      vec3 c = alb * (sunCol * sh * max(nl, 0.) + mix(low, skyCol, n.y * .5 + .5) * op * ao);
+      vec3 c = alb * (sunCol * sh * max(nl, 0.) + mix(low, skyCol, n.y * .5 + .5) * mix(op, .34 + .66 * op, night) * ao);      // at night a little light gets in even under the thickest leaves, or it would be pitch black
       c += alb * sunCol * .035 * op * ao * (1. - n.y * .5);                  // sunlight bounced around under the trees
       vec3 h = normalize(sunDir + v); float e = exp2(gloss * 8. + 2.);
       c += sunCol * sh * shine * pow(max(dot(n, h), 0.), e) * (e + 8.) * .035;
       float edge = pow(1. - max(dot(n, v), 0.), 4.);
       c += mirror(v, n, (1. - gloss) * 6.) * shine * ao * op * (.35 + 2.6 * edge);
-      float gloom = smoothstep(.92, .48, op);
-      if (gloom > 0.) for (int i = 0; i < 6; i++) {                        // mushrooms glow in the dark places
-        vec3 d = lamps[i].xyz - vP; float k = max(0., 1. - dot(d, d) / (lamps[i].w * lamps[i].w)); if (k > 0.) c += alb * vec3(.26, 1.30, 1.15) * gloom * k * k * (.3 + .7 * max(dot(n, normalize(d)), 0.)) * ao;
+      float gloom = max(smoothstep(.92, .48, op), night);
+      if (gloom > 0.) for (int i = 0; i < 8; i++) {                        // mushrooms glow in the dark places. At night every lamp nearby lights what is around it
+        vec3 d = lamps[i].xyz - vP; float k = max(0., 1. - dot(d, d) / (lamps[i].w * lamps[i].w)); if (k > 0.) c += alb * lampCol[i] * gloom * k * k / (1. + night * dot(d, d) * .35) * (.3 + .7 * max(dot(n, normalize(d)), 0.)) * ao;      // at night a lamp is brightest close by, and fades fast
       }
       return c;
     }
@@ -140,16 +151,17 @@ const Look = (() => {
       return w + o * amount;
     }`;
   const solid = (pits = false) => make( `
-    attribute vec4 tint, info; varying vec3 vP, vN; varying vec2 vUv; varying vec4 vTint; varying vec2 vMG; flat varying float vLayer;
-    void main() { vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; vN = mat3(modelMatrix) * normal; vUv = uv; vTint = vec4(tint.rgb * tint.rgb * 2., tint.a); vLayer = info.x; vMG = info.yz / 255.; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    attribute vec4 tint, info; varying vec3 vP, vN; varying vec2 vUv; varying vec4 vTint; varying vec2 vMG; flat varying float vLayer; flat varying vec2 vLit;
+    void main() { vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; vN = mat3(modelMatrix) * normal; vUv = uv; vTint = vec4(tint.rgb * tint.rgb * 2., tint.a); vLayer = info.x; vMG = info.yz / 255.; vLit = vec2(info.w / 255., fract(info.w * .137)); gl_Position = projectionMatrix * viewMatrix * w; }`,
    `
-    uniform mediump sampler2DArray mats; varying vec3 vN; varying vec2 vUv; varying vec4 vTint; varying vec2 vMG; flat varying float vLayer;
+    uniform mediump sampler2DArray mats; varying vec3 vN; varying vec2 vUv; varying vec4 vTint; varying vec2 vMG; flat varying float vLayer; flat varying vec2 vLit;      // vLit: how brightly this shines at night (a window with the light on, the glass of a lamp), and how warm its light is
     void main() {
       #ifdef PITS
         if (vN.y > .7) for (int i = 0; i < 4; i++) { vec4 p = pits[i]; float k = pitHow[i].z; if (k <= 0. || abs(vP.y - p.w) > .07) continue; vec2 o = vP.xz - p.xy; float r = length(o); if (r < p.z * 1.2 && r < p.z * pitEdge(atan(o.x, o.y), pitHow[i].x) * k) discard; }
       #endif
       vec3 n = normalize(vN), v = normalize(cameraPosition - vP); vec4 t = texture(mats, vec3(vUv, vLayer));
       vec3 alb = lin(t.rgb) * vTint.rgb; float ao = vTint.a * mix(.62, 1.06, t.a);
+      if (vLit.x > 0.) alb *= mix(1., .20, night);          // window glass is painted with the daytime sky it reflects: at night that is gone
       #ifndef CHEAP
         vec2 dx = dFdx(vUv), dy = dFdy(vUv); vec3 px = dFdx(vP), py = dFdy(vP), r1 = cross(py, n), r2 = cross(n, px); float det = dot(px, r1);
         float near = 1. - smoothstep(6., 20., distance(vP, cameraPosition));
@@ -158,7 +170,9 @@ const Look = (() => {
       float m = vMG.x * smoothstep(.30, .75, vN.y * .8 + (1. - t.a) * .45 + vMG.x * .25);
       if (m > .01) { vec2 q = vP.xz + vP.y * vec2(.7, .4); m *= smoothstep(.62 - vMG.x * .5, .80 - vMG.x * .42, soft(q * .75) * .6 + soft(q * 2.3 + 9.) * .4); }   // it grows in patches
       if (m > .01) { vec4 g = texture(mats, vec3(vP.xz * .55 + vP.y * .3, ${Paintbox.LAYER.moss}.)); m = smoothstep(.25, .62, m + (g.a - .5) * .5); alb = mix(alb, lin(g.rgb) * vec3(.95, .95, .8), m); }
-      gl_FragColor = vec4(show(mist(lit(alb, n, v, ao, vMG.y * (1. - m), .02 + vMG.y * .22 * (1. - m)))), 1.);
+      vec3 c = lit(alb, n, v, ao, vMG.y * (1. - m), .02 + vMG.y * .22 * (1. - m));
+      if (night > 0. && vLit.x > .02) c += mix(vec3(1., .56, .22), vec3(1., .74, .44), vLit.y) * vLit.x * vLit.x * 3.0 * (.50 + .85 * clamp(dot(alb, vec3(.3, .6, .1)) * 14., 0., 1.)) * night;      // curtains and blinds show against the light behind them
+      gl_FragColor = vec4(show(mist(c)), 1.);
     }`, pits ? { defines: { PITS: 1 } } : {});
   const leaf = (low, calm = false) => make(SWAY +  `
     attribute vec4 tint; attribute vec2 sway; varying vec3 vP, vN; varying vec2 vUv; varying vec4 vTint; varying float vGlow;
@@ -319,7 +333,7 @@ const Look = (() => {
         }
       #endif
       vec3 c = lit(alb, n, v, 1., gloss, .03 + gloss * .12);
-      c += rimCol * rim * pow(1. - max(dot(n, v), 0.), 2.6) * smoothstep(-.22, -.02, dot(n, v)) * (.35 + .65 * max(n.y * .5 + .5, 0.));
+      c += rimCol * rim * pow(1. - max(dot(n, v), 0.), 2.6) * smoothstep(-.22, -.02, dot(n, v)) * (.35 + .65 * max(n.y * .5 + .5, 0.)) * mix(1., .09 + .91 * clamp(glow * 3., 0., 1.), night);      // that soft edge is daylight: at night only what glows by itself keeps it
       c += alb * glow;
       c += rimCol * safe * (.25 + pow(1. - max(dot(n, v), 0.), 1.6) * 1.6);
       #if defined(PICTURE) && !defined(FILLED)
@@ -390,16 +404,31 @@ const Look = (() => {
       float x = vUv.x * 2. - 1., s = vSeed + time * .05, streak = .62 + .22 * sin(x * 7. + s * 3.) + .16 * sin(x * 17. - s * 5.);
       float a = pow(max(1. - x * x, 0.), 1.6) * smoothstep(0., .16, vUv.y) * smoothstep(1., .55, vUv.y) * streak * smoothstep(1.4, 6., distance(vP, cameraPosition));
       vec3 d = normalize(vP - cameraPosition); a *= .30 + .95 * pow(max(dot(d, sunDir), 0.), 2.);
-      gl_FragColor = vec4(vec3(1., .88, .58) * a * .155, 1.);
+      gl_FragColor = vec4(mix(vec3(1., .88, .58) * .155, vec3(.42, .60, 1.) * .034, night) * a, 1.);      // by night: thin moonbeams
     }`.replace('SUN', ''), { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
   const heavens = () => make( `
     varying vec3 vP; void main() { vP = position + cameraPosition; vec4 p = projectionMatrix * viewMatrix * vec4(vP, 1.); gl_Position = p.xyww; }`,
    `
     uniform vec3 heaven; uniform float sunTop;
+    #define MOON .036
+    // stars: one in every few cells of the sky. None is ever smaller than a dot on the screen, so they do not flicker when you turn your head
+    float star(vec3 d) {
+      vec3 q = d * 64., i = floor(q); float h = h2(i.xy + i.z * 19.19); if (h < .84) return 0.;
+      vec3 o = vec3(h2(i.yz + 3.1), h2(i.zx + 7.7), h2(i.xy + 1.3)) - .5; float r = max(.085, length(fwidth(q)) * .75), l = length(fract(q) - .5 - o * .5), big = (h - .84) / .16;
+      return smoothstep(r, r * .25, l) * (.085 * .085) / (r * r) * (.35 + 4. * big * big) * (.8 + .2 * sin(time * (1.5 + h * 6.) + h * 50.));
+    }
     void main() {
       vec3 d = normalize(vP - cameraPosition); float s = max(dot(d, sunDir), 0.), out_ = sunCol.x / sunTop;                // out_: 1 on a clear day, 0 when the storm hides the sun
-      vec3 c = mix(fogCol * 1.15, heaven, smoothstep(-.02, .60, d.y)); c = mix(c, fogSun * 1.6, .55 * pow(s, 4.)); c += (vec3(6., 5., 3.2) * pow(s, 320.) + vec3(1.2, 1., .6) * pow(s, 24.)) * out_;
-      gl_FragColor = vec4(show(c), 1.);
+      vec3 c = mix(fogCol * 1.15, heaven, smoothstep(-.02, .60, d.y)); c = mix(c, fogSun * 1.6, .55 * pow(s, 4.));
+      if (night > 0.) {                                     // a full moon where the sun would be, and the stars
+        float a = sqrt(max(2. * (1. - dot(d, sunDir)), 0.)), w = fwidth(a), disc = 1. - smoothstep(MOON - w, MOON + w, a);
+        vec3 mx = normalize(cross(sunDir, vec3(0., 1., 0.))), my = cross(mx, sunDir); vec2 mq = vec2(dot(d, mx), dot(d, my)) / MOON;
+        float seas = smoothstep(.40, .62, soft(mq * 1.9 + 3.7) * .65 + soft(mq * 4.3 + 9.1) * .35), limb = sqrt(max(1. - dot(mq, mq), 0.));
+        c += star(d) * vec3(.85, .92, 1.) * 2.4 * smoothstep(-.01, .22, d.y) * (1. - disc) * out_;
+        c += vec3(.40, .52, .80) * (pow(s, 900.) * .8 + pow(s, 60.) * .09) * out_;                     // its glow in the air
+        c = mix(c, vec3(1.9, 1.86, 1.70) * mix(1., .60, seas) * (.70 + .30 * limb), disc * out_);
+      } else c += (vec3(6., 5., 3.2) * pow(s, 320.) + vec3(1.2, 1., .6) * pow(s, 24.)) * out_;
+      gl_FragColor = vec4(show(hazed(c, d, 1e4)), 1.);
     }`, { side: THREE.BackSide, depthWrite: false });
   const specks = () => make( `
     attribute vec4 tint; attribute vec2 kind; varying vec3 vP; varying vec4 vTint; varying float vKind; uniform float tall;
@@ -424,7 +453,14 @@ const Look = (() => {
     void main() { float r = length(vUv); if (r > 1.) discard; float q = atan(vUv.y, vUv.x), a = pow(1. - r, 1.9), ray = .62 + .38 * sin(q * 7. + time * .7) * sin(q * 4. - time * .5 + 1.) * smoothstep(.05, .45, r); gl_FragColor = vec4(color * a * ray * power, 1.); }`,
   { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, extra: { size: { value: 1 }, at: { value: V3() }, color: { value: V3(1, .9, .5) }, power: { value: .5 } } });
   const COLORS = ['sunCol', 'skyCol', 'gndCol', 'fogCol', 'fogSun', 'heaven'];
-  function day(d) { for (const k of COLORS) U[k].value.set(...d[k]); U.toe.value.set(...(d.toe || [-.002, .006, .010])); U.fogAmt.value = d.fogAmt; U.sunTop.value = d.sunCol[0]; U.land.value = d.land; SUN.set(...d.sun).normalize(); aim(d.span); }
+  function day(d) { for (const k of COLORS) U[k].value.set(...d[k]); U.toe.value.set(...(d.toe || [-.002, .006, .010])); U.fogAmt.value = d.fogAmt; U.sunTop.value = d.sunCol[0]; U.land.value = d.land; U.night.value = d.night ? 1 : 0; SUN.set(...d.sun).normalize(); aim(d.span); }
+  let lights = [];
+  const glows = list => list.map(([x, y, z, r]) => ({ x, y, z, r, col: MUSHROOM })), unlit = (l, c) => { l.set(0, -99, 0, .1); c.set(0, 0, 0); };
+  function lamps(list) { lights = []; U.lamps.value.forEach((l, i) => { const q = list[i], c = U.lampCol.value[i]; if (q) { l.set(q.x, q.y, q.z, q.r); c.set(...q.col); } else unlit(l, c); }); }
+  function shine(eye, more = []) {
+    const all = [...lights, ...more]; for (const q of all) q.far = Math.max(0, Math.hypot(q.x - eye.x, q.y - eye.y, q.z - eye.z) - q.r); all.sort((a, b) => a.far - b.far); const edge = all.length > 8 ? all[8].far : 0;
+    U.lamps.value.forEach((l, i) => { const q = all[i], c = U.lampCol.value[i]; if (!q) return unlit(l, c); l.set(q.x, q.y, q.z, q.r); c.set(...q.col).multiplyScalar((q.k ?? 1) * (edge > 0 ? clamp((edge - q.far) / Math.max(edge * .3, 4)) : 1)); });
+  }
   let sun = null; const sunCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 170);
   function aim(span) {
     const cam = sunCam; cam.left = cam.bottom = -span; cam.right = cam.top = span; cam.updateProjectionMatrix(); cam.position.copy(SUN).multiplyScalar(85); cam.up.set(0, 0, -1); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
@@ -453,11 +489,12 @@ const Look = (() => {
   let blank = null; function blankMirror() {
     if (blank) { U.env.value = blank; return; } const c = sheet(4, 4, x => { x.fillStyle = '#5b7a62'; x.fillRect(0, 0, 4, 4); }), t = blank = new THREE.CubeTexture([c, c, c, c, c, c]); t.needsUpdate = true; U.env.value = t;
   }
-  let desk, lens; function snap(R, thing, eye, target, high, W, H, back = '#D8E4C4') {
+  let desk, lens, daylight = null; function snap(R, thing, eye, target, high, W, H, back = '#D8E4C4') {
+    const dark = daylight?.();
     desk ||= new THREE.Scene(); desk.matrixAutoUpdate = false; lens ||= new THREE.PerspectiveCamera(20, 1, .05, 60); const film = new THREE.WebGLRenderTarget(W, H, { samples: 4 }), home = thing.parent, seen = thing.visible, old = new THREE.Color(), oldA = R.getClearAlpha(), px = new Uint8Array(W * H * 4); R.getClearColor(old);
     lens.fov = 2 * Math.atan(high / 2 / eye.distanceTo(target)) * 180 / Math.PI; lens.aspect = W / H; lens.position.copy(eye); lens.up.set(0, 1, 0); if (Math.abs(eye.x - target.x) + Math.abs(eye.z - target.z) < 1e-3) lens.up.set(0, 0, -1); lens.lookAt(target); lens.updateProjectionMatrix(); lens.updateMatrixWorld();
-    desk.add(thing); thing.visible = true; R.setRenderTarget(film); R.setClearColor(back, 1); R.clear(); R.render(desk, lens); R.readRenderTargetPixels(film, 0, 0, W, H, px); R.setRenderTarget(null); R.setClearColor(old, oldA); desk.remove(thing); if (home) home.add(thing); thing.visible = seen; film.dispose();
+    desk.add(thing); thing.visible = true; R.setRenderTarget(film); R.setClearColor(back, 1); R.clear(); R.render(desk, lens); R.readRenderTargetPixels(film, 0, 0, W, H, px); R.setRenderTarget(null); R.setClearColor(old, oldA); desk.remove(thing); if (home) home.add(thing); thing.visible = seen; film.dispose(); dark?.();
     return sheet(W, H, c => { const im = c.createImageData(W, H); for (let j = 0; j < H; j++) im.data.set(px.subarray((H - 1 - j) * W * 4, (H - j) * W * 4), j * W * 4); for (let i = 3; i < im.data.length; i += 4) im.data[i] = 255; c.putImageData(im, 0, 0); });
   }
-  return { U, COLORS, day, make, solid, leaf, net, ground, paint, toy, glass, water, falls, shaft, heavens, specks, halo, bakeSun, bakeMirror, blankMirror, snap };
+  return { U, COLORS, day, glows, lamps, shine, make, solid, leaf, net, ground, paint, toy, glass, water, falls, shaft, heavens, specks, halo, bakeSun, bakeMirror, blankMirror, snap, set lights(l) { lights = l; }, get lights() { return lights; }, set daylight(f) { daylight = f; } };
 })();

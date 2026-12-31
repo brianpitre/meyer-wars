@@ -377,7 +377,7 @@ const Neighborhood = (() => {
   }
   async function build(step = () => {}) {
     const steps = [
-      () => { for (const l of [shade, clay, beds, patches, stains, keepOff, LOW, Street.NETS, COVERS]) l.length = 0; curbs(); },
+      () => { for (const l of [shade, clay, beds, patches, stains, keepOff, LOW, Street.NETS, COVERS, Houses.lamps]) l.length = 0; curbs(); },
       () => { for (const l of LOTS) yard(l); },
       () => { things(); },
       () => { lakeside(); nets(); },
@@ -398,7 +398,8 @@ const Neighborhood = (() => {
   return {
     key: 'neighborhood', name: 'Neighborhood', growing: 'Building the neighborhood', label: 'A street of brick houses, seen through your paintball goggles',
     build, cull, ground, toWater: toLake, fence: Plan.fence, parts: build, WATER, LAMPS: [], HALF, REACH: 84, surfaces: () => Yards.surfaces(), leaves: size => Yards.leaves(size),
-    DAY: Yards.DAY, wooded, away, SPOTS, STARTS, STAGE, PLACES, SIGHTS, COVERS,
+    DAY: Yards.DAY, NIGHT: Yards.NIGHT, wooded, away, SPOTS, STARTS, STAGE, PLACES, SIGHTS, COVERS,
+    get LIGHTS() { return Houses.lamps.map(p => ({ ...p, r: 8, col: [3.3, 1.95, .82] })); },
     MIDDLE: [-8, 4],
     HEART: [2, 13.8], ROAM: 52,
     MIRROR: [-9, 3.4, 19],

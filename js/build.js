@@ -129,7 +129,7 @@ class Solids {
     if (!this.bins.has(k)) this.bins.set(k, { P: new Grow(Float32Array), N: new Grow(Int8Array), U: new Grow(Float32Array), T: new Grow(Uint8Array), X: new Grow(Uint8Array), I: new Grow(Uint32Array), small: new Grow(Uint32Array), tiny: new Grow(Uint32Array) });
     return this.bins.get(k);
   }
-  add(geo, m, { layer = 'stone', color = '#ffffff', moss = 0, gloss = 0, uvs = .5, own = false, grain = false, dark = null, hit = true, ao = 1, fine = false } = {}) {
+  add(geo, m, { layer = 'stone', color = '#ffffff', moss = 0, gloss = 0, uvs = .5, own = false, grain = false, dark = null, hit = true, ao = 1, fine = false, lit = 0 } = {}) {
     const p = geo.attributes.position, n = geo.attributes.normal, uv = geo.attributes.uv, idx = geo.index, L = this.skin.LAYER[layer], mirrored = m.determinant() < 0;
     const b = this.bin(m.elements[12], m.elements[14]), base = b.P.n / 3, nm = new THREE.Matrix3().getNormalMatrix(m), v = V3(), q = V3(), s = V3().setFromMatrixScale(m), off = [hash2(base, 3) * 7, hash2(base, 9) * 7];
     const fn = typeof color === 'function', one = fn ? null : Solids.tint(color, layer, this.skin);
@@ -149,7 +149,7 @@ class Solids {
       b.P.push(v.x, v.y, v.z); b.N.push(q.x * 127, q.y * 127, q.z * 127, 0);
       let a = ao; if (dark) a *= lerp(dark[2] ?? .45, 1, smooth(0, dark[1] ?? .8, v.y - dark[0]));
       const c = fn ? color(v.x, v.y, v.z) : one; b.T.push(Math.sqrt(clamp(c[0] / 2)) * 255, Math.sqrt(clamp(c[1] / 2)) * 255, Math.sqrt(clamp(c[2] / 2)) * 255, clamp(a) * 255);
-      b.X.push(L, moss * 255, gloss * 255, 0);
+      b.X.push(L, moss * 255, gloss * 255, Math.round(lit * 255));
     }
     for (let i = 0; i < count; i += 3) {
       const A = tri[i], B = tri[i + (mirrored ? 2 : 1)], C = tri[i + (mirrored ? 1 : 2)]; into.push(base + A, base + B, base + C);

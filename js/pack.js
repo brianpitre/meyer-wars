@@ -1,7 +1,8 @@
 const Pack = (() => {
   const any = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)], far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), probe = { x: 0, y: 0, z: 0 };
   let scene, kennel = {}, out = [], marley = null, on = {}, lv = HORDE.levels.medium, built = false;
-  const W = { you: null, toy: null, unseen: false, last: { x: 0, y: 0, z: 0 }, pit: null };
+  const W = { you: null, toy: null, unseen: false, last: { x: 0, y: 0, z: 0 }, pit: null, cloud: null, safe: false };
+  const through = (a, t, c, R) => { const dx = t.x - a.x, dz = t.z - a.z, l = dx * dx + dz * dz, u = l > 1e-9 ? clamp(((c.x - a.x) * dx + (c.z - a.z) * dz) / l) : 0; return Math.hypot(a.x + dx * u - c.x, a.z + dz * u - c.z) < R; };
   function crowd(p) { const there = out.filter(d => d.state === 'pit' && d.hole === p); if (there.length > 2) there.sort((a, b) => a.left - b.left)[0].left = 0; }
   class Mutt extends Strays.Animal {
     constructor(key) {
@@ -11,17 +12,20 @@ const Pack = (() => {
     get name() { const n = this.need; return n > 0 && !this.beat ? `${this.called} · ${n} more` : this.called; } set name(v) { this.called = v; }
     get need() { return Math.max(0, Math.ceil(this.breed.hits - this.took)); }
     way(p) { return Paths.find(this.body, p, null, true) || Paths.find(this.body, p); }
-    fresh(p, yaw) { this.put(p, yaw); this.took = 0; this.bit = 0; this.cool = any(0, .5); this.think = 0; this.straight = false; this.gone = false; this.flew = any(2, 6); this.woof = any(.4, 3); this.side = any(-1, 1); this.runs = 0; this.quit = this.beat = false; this.then = 'come'; this.be('come'); }
+    fresh(p, yaw) { this.put(p, yaw); this.took = 0; this.bit = 0; this.cool = any(0, .5); this.think = 0; this.straight = false; this.gone = false; this.flew = any(2, 6); this.woof = any(.4, 3); this.side = any(-1, 1); this.runs = 0; this.shy = 0; this.more = 0; this.yap = 0; this.quit = this.beat = false; this.then = 'come'; this.be('come'); }
     leave() { if (this.gone || this.beat) return; this.beat = true; if (this.state === 'fly') this.quit = true; else if (this.state === 'pit' || this.state === 'climb') this.then = 'off'; else if (this.state !== 'off') this.shoo(); }
     chase(dt, x, y, z, speed, every = .35) {
       const b = this.body, d = Math.hypot(x - b.x, z - b.z);
       if ((this.think -= dt) < 0) { this.think = every + Math.random() * .2; this.straight = d < 2.2 || d < 12 && Paths.march(b.x, b.y, b.z, x, z) !== null; if (!this.straight && (!this.path || this.arrived(1) || Math.hypot(this.goal.x - x, this.goal.z - z) > 2.5) && !this.goTo({ x, y, z })) this.straight = true; }
       if (this.straight) this.head(x, z, speed); else this.follow(speed); return d;
     }
-    shoo() {
-      let best = null, most = -99; const b = this.body, y = W.you.body; for (let k = 0; k < 8; k++) { const p = Paths.around(b, 16, 32); if (!p) continue; const a = Math.abs(turn(Math.atan2(p.x - b.x, p.z - b.z), Math.atan2(y.x - b.x, y.z - b.z))), s = Math.min(28, far(p, y)) + a * 5 + Math.random() * 4; if (s > most) { most = s; best = p; } }
-      this.path = null; if (best) this.goTo(best); this.be('off', 8);
+    flee(from, min, max) {
+      let best = null, most = -99; const b = this.body; for (let k = 0; k < 8; k++) { const p = Paths.around(b, min, max); if (!p) continue; const a = Math.abs(turn(Math.atan2(p.x - b.x, p.z - b.z), Math.atan2(from.x - b.x, from.z - b.z))), s = Math.min(28, far(p, from)) + a * 5 + Math.random() * 4; if (s > most) { most = s; best = p; } }
+      this.path = null; if (best) this.goTo(best);
     }
+    shoo() { this.flee(W.you.body, 16, 32); this.be('off', 8); }
+    spook(c, sec) { if (this.gone || this.beat || ['off', 'pit', 'climb'].includes(this.state)) return false; this.shy = sec * any(.85, 1.2); if (this.state !== 'fly') this.bolt(c); return true; }
+    bolt(c) { this.flee(c, 11, 20); this.be('scared', this.shy); this.shy = 0; this.woof = any(0, .45); }
     takeOff(y) {
       const b = this.body, a = Math.atan2(b.x - y.x, b.z - y.z) + any(-.6, .6), i = Paths.near(y.x + Math.sin(a) * 1.7, y.y, y.z + Math.cos(a) * 1.7); if (i < 0) return false;
       const t = Paths.spot(i), L = far(b, t); if (L < 4.5 || L > 17 || Math.abs(t.y - b.y) > 2.6 || t.y < Here.WATER + .02 || far(t, y) > 3.2 || Pits.at(t.x, t.z, .5)) return false;
@@ -35,10 +39,13 @@ const Pack = (() => {
       const p = s === 'climb' || s === 'fly' ? null : Pits.under(b), mine = !!p && p === W.pit;
       if (p && s !== 'pit' && (!mine || s === 'off')) { this.then = s === 'off' ? 'off' : 'come'; this.hole = p; this.path = null; this.be('pit', s === 'off' ? .7 : this.breed.flies ? 1.3 : any(3.2, 4.6)); this.woof = .2; if (s !== 'off') on.fell?.(this); crowd(p); }
       else if (s === 'pit' && mine && this.then !== 'off') { this.be('come'); this.cool = .4; }
-      if (hunting && W.toy && far(b, W.toy) < W.toy.reach) this.be('toy'); else if (hunting && s !== 'lost' && W.unseen) { this.be('lost', any(.5, 1.4)); this.spot = null; this.path = null; }
+      if (hunting && W.toy && far(b, W.toy) < W.toy.reach && !(W.cloud && far(W.toy, W.cloud) < W.cloud.r)) this.be('toy'); else if (hunting && s !== 'lost' && W.unseen) { this.be('lost', any(.5, 1.4)); this.spot = null; this.path = null; }
       switch (this.state) {
         case 'come': {
-          A.open = .3; if ((this.woof -= dt) < 0) { this.woof = any(1.6, 5); if (d < 26) Sound.play.bark(b.x, b.z, this.deep); this.yap = .14; } if ((this.yap -= dt) > 0) A.open = 1;
+          A.open = .3; if ((this.woof -= dt) < 0) { const V = Sound.VOICE[this.key]; if (!(this.more > 0)) { this.more = Math.round(any(V.n[0] - .49, V.n[1] + .49)); this.sung = 0; } this.more--; this.woof = this.more > 0 ? V.gap * any(.9, 1.15) : any(4.5, 10.5) * (W.safe ? .55 : 1); if (d < 28) Sound.play.bark(b.x, b.z, this.key, this.sung++); this.yap = clamp(V.long * .85, .1, .42); }
+          if ((this.yap -= dt) > 0) A.open = 1;
+          if (W.safe) { const c = W.cloud, r = c.r + 1.1 + b.r, e = Math.atan2(b.x - c.x, b.z - c.z) + (this.side < 0 ? -.55 : .55); this.chase(dt, c.x + Math.sin(e) * r, c.y, c.z + Math.cos(e) * r, sp * (far(b, c) > r + 2 ? 1 : .5)); break; }
+          if (W.cloud && through(b, y, W.cloud, W.cloud.r + b.r + .3)) { const c = W.cloud, r = c.r + 1.1 + b.r, at = Math.atan2(b.x - c.x, b.z - c.z), e = at + clamp(turn(at, Math.atan2(y.x - c.x, y.z - c.z)), -.6, .6); this.chase(dt, c.x + Math.sin(e) * r, c.y, c.z + Math.cos(e) * r, sp); break; }
           const high = y.y - b.y; if (d < 1.3 + this.reach && high > -1.2 && high < 1.9 && this.cool < 0 && b.on) { this.be('lunge', .56); this.bit = 0; this.jumpTo = clamp(high, 0, 1.7); break; }
           if (mine) { if (d > .45 + this.reach) this.head(y.x, y.z, sp * .8); break; }
           if (this.breed.flies && this.flew < 0 && b.on) { this.flew = 1.2; if (d > 6 && d < 17 && this.takeOff(y)) break; }
@@ -48,6 +55,10 @@ const Pack = (() => {
           if (!this.bit && u > .4 && u < 1 && d < 1.05 + this.reach && Math.abs(y.y + .7 - (b.y + this.hop)) < 1.5) { this.bit = 1; on.bite(this); }
           if (this.left < 0) { this.cool = any(1.1, 2.0); this.be('back', any(.9, 1.5)); this.backTo = to + Math.PI + (Math.random() < .5 ? 1 : -1) * any(.5, 1.3); } break; }
         case 'back': { const e = this.backTo; w.x = Math.sin(e); w.z = Math.cos(e); w.speed = sp * .75; A.wag = .6; if (this.left < 0 || d > 6.5 || this.stuck > .4) this.be('come'); break; }
+        case 'scared': {
+          A.low = 1; A.perk = 0; if (this.woof > -9 && (this.woof -= dt) < 0) { this.woof = -99; if (d < 30) Sound.play.yip(b.x, b.z, this.deep * 1.1); }
+          if (this.path && !this.arrived(1.2) && this.stuck < .8) this.follow(sp * 1.35); else if (!this.path && this.since < 1.6) { w.x = -dx / d; w.z = -dz / d; w.speed = sp * 1.35; } else face = to;
+          if (this.left < 0) { this.be('come'); this.cool = any(.2, .9); } break; }
         case 'off': {
           A.low = 1; A.perk = 0; if (this.path) this.follow(sp * 1.2); else { w.x = -dx / d; w.z = -dz / d; w.speed = sp * 1.2; }
           if (this.left < 0 || this.arrived(1.2) || this.stuck > 1) { if (this.away > 34 || !this.beast.group.visible || this.runs > 1) this.gone = true; else { this.runs++; this.shoo(); } } break; }
@@ -69,7 +80,7 @@ const Pack = (() => {
         case 'fly': {
           free = true; const u = clamp(this.since / this.long), f = this.from, t = this.to; b.x = lerp(f.x, t.x, u); b.z = lerp(f.z, t.z, u); b.y = lerp(f.y, t.y, u); this.hop = this.high * Math.sin(u * Math.PI) ** .85; A.fly = u < .93 ? 1 : 0; A.air = 1; A.perk = 1; A.open = .5; face = Math.atan2(t.x - f.x, t.z - f.z);
           if ((this.woof -= dt) < 0) { this.woof = .5; Sound.play.flap(b.x, b.z); }
-          if (u >= 1) { b.put(t.x, t.y, t.z); this.flew = any(5, 9); if (this.quit) this.shoo(); else { this.be('come'); this.cool = .15; } } break; }
+          if (u >= 1) { b.put(t.x, t.y, t.z); this.flew = any(5, 9); if (this.quit) this.shoo(); else if (this.shy > 0 && W.cloud) this.bolt(W.cloud); else { this.be('come'); this.cool = .15; } } break; }
       }
       if (free) { this.yaw = turn(0, this.yaw + clamp(turn(this.yaw, face) * (1 - Math.exp(-10 * dt)), -8 * dt, 8 * dt)); this.ahead = 0; this.spin = 0; this.stuck = 0; }
       else { const news = this.move(dt, face, swift, w.jump); if (!b.on && !this.hop) A.air = 1; if (news === 'step' && b.speed > 2 && d < 14) Sound.play.step(Here.FEET[Touch.ray(b.x, b.y + .3, b.z, 0, -1, 0, .7)?.kind] || 'dirt', b.x, b.z, .3); }
@@ -103,9 +114,10 @@ const Pack = (() => {
     get up() { return this.k > MARLEY.big * .95 && !['shrink', 'friend', 'kiss', 'done'].includes(this.state); }
     grow(S) { this.S = S; this.beast.resize(S); const k = S / this.small; this.body.r = clamp(.2 * k, .2, .7); this.body.high = Math.min(.45 * k, 2.2); this.mid = .29 * k; this.deep = lerp(1.35, .42, clamp((k - 1) / (MARLEY.big - 1))); }
     way(p) { wide = this.k > 2; return Paths.find(this.body, p, roadCost); }
-    fresh(p, yaw, hp) { this.put(p, yaw); this.grow(this.small); this.hp = this.full = hp; this.gone = false; this.cool = 0; this.did = ''; this.howled = -99; this.think = 0; this.straight = false; this.aside = null; this.woof = 0; this.be('enter', 16); }
+    fresh(p, yaw, hp) { this.put(p, yaw); this.grow(this.small); this.hp = this.full = hp; this.gone = false; this.cool = 0; this.did = ''; this.howled = -99; this.think = 0; this.straight = false; this.aside = null; this.woof = 0; this.shy = 0; this.keep = null; this.be('enter', 16); }
+    spook(c, sec) { if (this.gone || !this.up || ['pit', 'climb', 'pounce', 'sneeze'].includes(this.state)) return false; this.path = null; this.aside = null; this.shy = sec; this.be('sneeze', 2.2); this.woof = 0; return true; }
     hunt(dt, y, speed) {
-      const b = this.body;
+      const b = this.body; if (W.cloud && this.k > 2 && y === W.you.body && far(b, W.cloud) < W.cloud.r + b.r + 2.4 && (W.safe || through(b, y, W.cloud, W.cloud.r + b.r))) return far(b, y);
       if (this.aside) { const a = this.aside; if (Game.clock > a.until || far(b, a) < .7) { this.aside = null; this.path = null; this.think = 0; this.stuck = 0; } else { this.head(a.x, a.z, speed); return far(b, this.aim || a); } }
       else if (this.stuck > .6 && b.bump) { const c = onRoad(b.x, b.z, 0), back = far(b, c) < 1 ? { x: b.x - Math.sin(this.yaw) * 2.2, z: b.z - Math.cos(this.yaw) * 2.2 } : c; this.aside = { x: back.x, z: back.z, until: Game.clock + 1.4 }; this.stuck = 0; this.head(back.x, back.z, speed); return far(b, this.aim || back); }
       if ((this.think -= dt) < 0) { this.think = .5; const g = this.aim = onRoad(y.x, y.z); this.straight = far(b, g) < 2 || Paths.march(b.x, b.y, b.z, g.x, g.z, b.r + .12, Math.max(b.tall, 1.79)) !== null && !Pits.between(b, g, b.r + .3); if (!this.straight && (!this.path || this.arrived(1.5) || far(this.goal, g) > 3) && !this.goTo(g)) this.straight = true; }
@@ -117,8 +129,8 @@ const Pack = (() => {
     }
     choose(y, d) {
       const b = this.body, opts = [], seen = Touch.clear(this.middle(V3()), W.you.middle(V3()));
-      if (seen && d > 5 && d < 22 && Paths.march(b.x, b.y, b.z, y.x, y.z, .45) !== null) opts.push('wind', 'wind', 'wind'); if (d < 26) opts.push('barks', 'barks');
-      if (d > 4 && d < 17) { const t = this.landing(y); if (t) { this.to = t; opts.push('crouch', 'crouch'); } } if (Game.clock - this.howled > 26 && out.length < 2) opts.push('howl');
+      if (seen && !W.safe && d > 5 && d < 22 && Paths.march(b.x, b.y, b.z, y.x, y.z, .45) !== null) opts.push('wind', 'wind', 'wind'); if (d < 26) opts.push('barks', 'barks');
+      if (d > 4 && d < 17 && !W.safe) { const t = this.landing(y); if (t) { this.to = t; opts.push('crouch', 'crouch'); } } if (Game.clock - this.howled > 26 && out.length < 2) opts.push('howl');
       const fresh = opts.filter(o => o !== this.did), o = this.did = pick(fresh.length ? fresh : opts.length ? opts : ['stalk']);
       if (o === 'wind') { this.be('wind', .95); Sound.play.growl(b.x, b.z); } else if (o === 'barks') { this.be('barks', 2.5); this.woof = 0; } else if (o === 'crouch') this.be('crouch', .75); else if (o === 'howl') { this.be('howl', 2.3); this.howled = Game.clock; this.woof = 0; } else this.be('stalk', any(1, 2));
     }
@@ -140,9 +152,16 @@ const Pack = (() => {
           this.dir += clamp(turn(this.dir, to), -1.1 * dt, 1.1 * dt); w.x = Math.sin(this.dir); w.z = Math.cos(this.dir); w.speed = 10.5; face = this.dir; swift = 12; A.open = 1; A.perk = 0;
           if (!this.hitYou && d < 1.0 + b.r && Math.abs(y.y - b.y) < 1.9) { this.hitYou = true; on.bite(this, MARLEY.charge, { x: w.x, z: w.z }); }
           if (this.left < 0 || dx * w.x + dz * w.z < -2.5 || this.stuck > .25 || b.bump && this.since > .35) this.be('tired', this.hitYou ? 1.7 : 2.7); break; }
+        case 'sneeze': {
+          face = to; A.perk = 0; const u = this.since, back = smooth(0, .95, u), out_ = smooth(.95, 1.10, u);
+          A.open = u < .95 ? .2 + .7 * back : 1 - .8 * smooth(1.25, 1.6, u); A.look = { turn: u > 1.45 ? .5 * Math.sin((u - 1.45) * 17) * (1 - smooth(1.5, 2.15, u)) : 0, nod: lerp(-.7 * back, .55, out_) * (1 - smooth(1.3, 1.9, u)) };
+          if (u > .95 && u < 1.5) { w.x = -dx / d; w.z = -dz / d; w.speed = 6 * (1 - smooth(1.0, 1.5, u)); }
+          if (this.woof === 0 && u > .95) { this.woof = 1; Sound.play.sneeze?.(b.x, b.z); on.sneezed?.(this); }
+          if (this.left < 0) { const c = W.cloud || y, ex = b.x - c.x, ez = b.z - c.z, el = Math.hypot(ex, ez) || 1; this.keep = { x: c.x + ex / el * 22, y: b.y, z: c.z + ez / el * 22 }; this.think = 0; this.be('wary', this.shy); } break; }
+        case 'wary': { A.low = 1; A.perk = 0; A.pant = .3; this.hunt(dt, this.keep, 5.5); if (this.left < 0) this.be('stalk', any(.6, 1.2)); break; }
         case 'tired': { if (this.since > .25) { A.sit = 1; A.pant = 1; A.wag = .4; } if (this.left < 0) this.be('stalk', any(.8, 1.8)); break; }
         case 'barks': {
-          face = to; A.perk = 1; for (const [i, at] of [.35, 1.05, 1.75].entries()) { const k = this.since - at; if (k > 0 && k < .17) A.open = 1; if (this.woof === i && k > 0) { this.woof++; Sound.play.bark(b.x, b.z, this.deep); ring(b.x, b.y, b.z); on.barked?.(this); } }
+          face = to; A.perk = 1; for (const [i, at] of [.35, 1.05, 1.75].entries()) { const k = this.since - at; if (k > 0 && k < .34) A.open = 1; if (this.woof === i && k > 0) { this.woof++; Sound.play.bark(b.x, b.z, this.k > 2 ? 'marley' : this.deep, i); ring(b.x, b.y, b.z); on.barked?.(this); } }
           if (this.left < 0) this.be('stalk', any(1.2, 2.2)); break; }
         case 'crouch': { face = to; A.bow = .7; A.perk = 1; if (this.left < 0) { this.from = { x: b.x, y: b.y, z: b.z }; this.high = 3.4; this.long = .95; this.path = null; this.be('pounce'); Sound.play.jump(b.x, b.z); } break; }
         case 'pounce': {
@@ -196,13 +215,13 @@ const Pack = (() => {
   function roll(dt, you, play) {
     for (const r of rings) { if (!r.on) continue; r.r += 11 * dt; const far0 = 21, y = you.body, d = Math.hypot(y.x - r.x, y.z - r.z); if (r.r > far0) { r.on = false; r.m.visible = false; continue; }
       r.m.position.set(r.x, r.y - .1, r.z); r.m.scale.set(r.r, .8, r.r); r.m.material.uniforms.fade.value = clamp((far0 - r.r) / 6);
-      if (play && !r.hit && Math.abs(r.r - d) < .5) { r.hit = true; if (y.on && Math.abs(y.y - r.y) < 1.7) on.bite(marley, MARLEY.bark, { x: (y.x - r.x) / (d || 1), z: (y.z - r.z) / (d || 1) }, true); else on.dodged?.(); } }
+      if (play && !r.hit && Math.abs(r.r - d) < .5) { r.hit = true; if (W.safe) on.fizzled?.(); else if (y.on && Math.abs(y.y - r.y) < 1.7) on.bite(marley, MARLEY.bark, { x: (y.x - r.x) / (d || 1), z: (y.z - r.z) / (d || 1) }, true); else on.dodged?.(); } }
   }
   async function build(S, pause = async () => {}, step = () => {}) {
     scene = S; Strays.into(S); const most = Math.max(...Object.values(HORDE.levels).map(l => l.dogs)), keys = Object.keys(BREEDS), want = Object.fromEntries(keys.map(k => [k, Math.min(BREEDS[k].only || 9, Math.max(2, Math.ceil(most * BREEDS[k].share / 10) + 1))])); let n = 0; const all = Object.values(want).reduce((a, b) => a + b, 0) + 1;
     for (const k of keys) { kennel[k] = []; for (let i = 0; i < want[k]; i++) { kennel[k].push(new Mutt(k)); step(++n / all); if (!i) await pause(); } } marley = new Boss(); step(1); await pause(); built = true;
   }
-  function begin(level, hooks) { end(); lv = HORDE.levels[level] || HORDE.levels.medium; on = hooks; W.toy = null; W.unseen = false; }
+  function begin(level, hooks) { end(); lv = HORDE.levels[level] || HORDE.levels.medium; on = hooks; W.toy = null; W.unseen = false; snug.clear(); }
   function end() { for (const k in kennel) for (const d of kennel[k]) { d.gone = true; d.state = 'off'; d.beast.group.visible = false; d.encore = null; d.aloft = false; } out = []; if (marley) { marley.gone = true; marley.state = 'off'; marley.beast.group.visible = false; marley.encore = null; marley.aloft = false; marley.grow(marley.small); } for (const r of rings) { r.on = false; r.m.visible = false; } W.toy = null; W.unseen = false; }
   function send(key, you, min = 19, max = 36) {
     if (!key) { const free = Object.keys(BREEDS).filter(k => BREEDS[k].share > 0 && kennel[k].some(d => d.gone) && out.filter(d => d.key === k).length < (BREEDS[k].only || 9)); let t = free.reduce((a, k) => a + BREEDS[k].share, 0) * Math.random(); key = free.find(k => (t -= BREEDS[k].share) < 0) || free[0]; }
@@ -210,7 +229,7 @@ const Pack = (() => {
   }
   function place(you, min, max) {
     const y = you.body, eye = V3(y.x, y.y + 1.5, y.z); let best = null, most = -1;
-    for (let k = 0; k < 14; k++) { const p = Paths.around(y, min, max); if (!p || Pits.at(p.x, p.z, 1)) continue; const a = Math.abs(turn(you.yaw, Math.atan2(p.x - y.x, p.z - y.z))), hid = !Touch.clear(eye, V3(p.x, p.y + .5, p.z)), s = (hid ? 3 : 0) + a + Math.random(); if (s > most) { most = s; best = p; } }
+    for (let k = 0; k < 14; k++) { const p = Paths.around(y, min, max); if (!p || Pits.at(p.x, p.z, 1) || Goods.inCamp(p)) continue; const a = Math.abs(turn(you.yaw, Math.atan2(p.x - y.x, p.z - y.z))), hid = !Touch.clear(eye, V3(p.x, p.y + .5, p.z)), s = (hid ? 3 : 0) + a + Math.random(); if (s > most) { most = s; best = p; } }
     return best;
   }
   function boss(you, hp) {
@@ -222,11 +241,14 @@ const Pack = (() => {
       if (you) { const q = you.body, dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz) || .01, r = p.r + (a.state === 'lunge' || a.state === 'kiss' ? .30 : .42); if (d < r && Math.abs(p.y - q.y) < 1.4) { if (a.boss && a.k > 2) nudge(q, -dx / d * (r - d), -dz / d * (r - d)); else nudge(p, dx / d * (r - d), dz / d * (r - d)); } }
       if (a.boss && a.k > 2) continue; for (const o of all) { if (o === a || o.gone) continue; const q = o.body, dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz) || .01, r = (p.r + q.r) * 1.2; if (d > r || Math.abs(p.y - q.y) > 1) continue; const k = (r - d) / d * (o.boss && o.k > 2 ? 1 : .5); nudge(p, dx * k, dz * k); } }
   }
+  const MAY = ['fly', 'climb', 'pounce', 'pit', 'scared', 'sneeze', 'enter', 'grow', 'shrink', 'friend', 'kiss', 'done'];
+  function keepOut(all, dt) { const c = W.cloud; if (!c) return; for (const a of all) { if (a.gone || MAY.includes(a.state)) continue; const p = a.body, dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz) || .01, need = c.r + p.r + .2 - d; if (need > 0 && Math.abs(p.y - c.y) < 3) { const k = (need < .6 ? need : Math.min(need, 3.5 * dt)) / d; nudge(p, dx * k, dz * k); } } }
+  function spook(c, sec) { let n = 0; for (const d of out) if (d.spook(c, sec)) n++; if (marley && !marley.gone && marley.spook(c, sec)) n++; return n; }
   const sight = new THREE.Frustum(), ball = new THREE.Sphere(V3(), 1), M4 = new THREE.Matrix4();
   function tick(dt, you, play, toy = null, unseen = false) {
-    W.you = you; W.toy = toy; W.pit = Pits.open.length ? Pits.under(you.body) : null; if (!unseen || !W.unseen) { const b = you.body; W.last.x = b.x; W.last.y = b.y; W.last.z = b.z; } W.unseen = unseen; const cam = Game.cam, all = list();
-    for (const a of all) { if (play) a.tick(dt); else { a.want.x = a.want.z = a.want.speed = 0; a.hop = 0; if (!['fly', 'climb', 'pounce'].includes(a.state)) a.move(dt, null); a.act = a.state === 'done' ? { sit: 1, wag: 1, pant: .6 } : { sit: 1, perk: 1 }; a.since += dt; a.aloft = false; a.encore?.(a); } }
-    apart(all, play ? you : null); for (let i = out.length - 1; i >= 0; i--) if (out[i].gone) { out[i].beast.group.visible = false; out.splice(i, 1); } roll(dt, you, play);
+    W.you = you; W.toy = toy; W.pit = Pits.open.length ? Pits.under(you.body) : null; if (!unseen || !W.unseen) { const b = you.body; W.last.x = b.x; W.last.y = b.y; W.last.z = b.z; } W.unseen = unseen; W.cloud = Spray.cloud; W.safe = play && !!W.cloud && Spray.covers(you.body.x, you.body.z); const cam = Game.cam, all = list();
+    for (const a of all) { if (play || ['fly', 'climb', 'pounce'].includes(a.state) && !a.encore) a.tick(dt); else { a.want.x = a.want.z = a.want.speed = 0; a.hop = 0; a.move(dt, null); a.act = a.state === 'done' ? { sit: 1, wag: 1, pant: .6 } : { sit: 1, perk: 1 }; a.since += dt; a.aloft = false; a.encore?.(a); } }
+    apart(all, play ? you : null); if (play) keepOut(all, dt); for (let i = out.length - 1; i >= 0; i--) if (out[i].gone) { out[i].beast.group.visible = false; out.splice(i, 1); } roll(dt, you, play);
     sight.setFromProjectionMatrix(M4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (const a of list()) { const b = a.body, d = a.away = Math.hypot(b.x - cam.position.x, b.z - cam.position.z); ball.center.set(b.x, b.y + a.mid + a.hop, b.z); ball.radius = 1.1 * Math.max(1, a.S * 1.2); const see = d < 95 && sight.intersectsSphere(ball); a.beast.group.visible = see; a.idle += dt; if (see || a.idle > .15 && d < 20) { a.pose(Math.min(a.idle, .1)); a.idle = 0; } }
   }
   const list = () => marley && !marley.gone ? [...out, marley] : out;
@@ -239,6 +261,6 @@ const Pack = (() => {
     else if (boss) { set(marley, -1.3, -.9); marley.grow(marley.small * 3.2); }
     else { set(kennel.dane[0], -1.25, 0); set(kennel.flyer[0], 1.1, .2, hover(1.0)); set(kennel.chihuahua[0], -.45, .95, bounce(1.1, 1.05, .3)); }
   }
-  return { build, begin, end, send, boss, tick, apart, onRoad, stage, get built() { return built; }, get out() { return out; }, get marley() { return marley && !marley.gone ? marley : null; }, get list() { return list(); }, get rings() { return rings; },
+  return { build, begin, end, send, boss, tick, apart, spook, onRoad, stage, get built() { return built; }, get out() { return out; }, get marley() { return marley && !marley.gone ? marley : null; }, get list() { return list(); }, get rings() { return rings; },
     get known() { return list().filter(a => a.beast.group.visible); }, get targets() { return list().filter(a => a.beast.group.visible && a.state !== 'off' && (a.boss ? a.up : !a.beat)); }, shades: () => Strays.shades(list()), W, Mutt, Boss };
 })();

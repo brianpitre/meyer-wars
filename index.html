@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Barlow+Semi+Condensed:wght@500;600;700&family=Patrick+Hand&display=swap">
-<link rel="stylesheet" href="css/style.css?v=8bcb322e">
+<link rel="stylesheet" href="css/style.css?v=3a1b7cb2">
 </head>
 <body>
 
@@ -22,17 +22,19 @@
   <div id="scope" aria-hidden="true" hidden><i></i><i></i></div>
 
   <div id="hud" hidden>
+    <div id="bitten" aria-hidden="true"></div>
     <div id="score" role="group" aria-label="Hits so far"></div>
     <p id="hclock"><span id="hwhat"></span><b id="htime"></b></p>
     <div id="boss" role="img" hidden><b id="bossname"></b><i><u id="bossbar"></u></i></div>
     <div id="vitals">
-      <div id="lifebox"><div id="life" role="img"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><i><u id="lifebar"></u></i><b id="lifenum"></b></div><p id="toys" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M5.500 6.500c3 2.500 3 8.500 0 11M18.500 6.500c-3 2.500-3 8.500 0 11"/></svg><b id="toyn"></b><kbd id="toykey">E</kbd></p></div>
+      <div id="lifebox"><div id="life" role="img"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><i><u id="lifebar"></u></i><b id="lifenum"></b></div><p id="toys" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M5.500 6.500c3 2.500 3 8.500 0 11M18.500 6.500c-3 2.500-3 8.500 0 11"/></svg><b id="toyn"></b><kbd id="toykey">E</kbd></p><p id="spray" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 10h7v11h-7zM11.500 10V7.500h4V10M13.500 7.500V5H11M7.500 5h.010M5 3h.010M5 7h.010"/></svg><kbd id="spraykey">R</kbd></p></div>
       <div id="powers"></div>
     </div>
     <div id="case" role="group" aria-label="Your case so far"><p><b id="cclues"></b> clues</p><p><b id="ctalks"></b> people</p><p><b id="ctime"></b> <span>time</span></p></div>
     <p id="where"></p>
     <canvas id="map" width="320" height="320" role="img" aria-label="Map"></canvas>
     <div id="cross" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b><u></u></div>
+    <div id="under"><div id="stuck" role="status" hidden><b>Stuck!</b><i><u id="stuckbar"></u></i></div><div id="safe" role="status" hidden><b>Safe in the cloud</b><i><u id="safebar"></u></i></div></div>
     <div id="hurt" aria-hidden="true"></div>
     <p id="seen"></p>
     <p id="say" role="status"></p>
@@ -49,6 +51,7 @@
     <button type="button" id="tduck" aria-label="Crouch"><svg viewBox="0 0 24 24"><path d="M12 4v11M5 9l7 7 7-7M5 20h14"/></svg></button>
     <button type="button" id="tzoom" aria-label="Zoom"><svg viewBox="0 0 24 24"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500 21 21M10.500 8v5M8 10.500h5"/></svg></button>
     <button type="button" id="ttoy" aria-label="Throw a dog toy" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M5.500 6.500c3 2.500 3 8.500 0 11M18.500 6.500c-3 2.500-3 8.500 0 11"/></svg><b id="ttoyn"></b></button>
+    <button type="button" id="tspray" aria-label="Dog spray" hidden><svg viewBox="0 0 24 24"><path d="M10 10h7v11h-7zM11.500 10V7.500h4V10M13.500 7.500V5H11M7.500 5h.010M5 3h.010M5 7h.010"/></svg></button>
     <button type="button" id="tswap" aria-label="Switch guns"><svg viewBox="0 0 24 24"><path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/></svg></button>
   </div>
 
@@ -72,13 +75,14 @@
       <p id="rule"></p>
       <div id="picks"><div id="maps" class="pills" role="radiogroup" aria-label="Where to play"></div><div id="levels" class="pills" role="radiogroup" aria-label="How good are they?"></div></div>
       <button type="button" class="big" id="play"></button>
+      <p id="padtips" class="tips"></p>
     </div>
   </main>
 
   <section id="end" hidden aria-labelledby="endword">
     <h2 id="endword"></h2>
     <div><p id="endline"></p><div id="tell" hidden></div><dl id="stats"></dl><p id="best"></p>
-      <div class="row"><button type="button" class="big" id="again">Play again</button><button type="button" class="plain" id="change">Change player</button></div></div>
+      <div class="row"><button type="button" class="big" id="again">Play again</button><button type="button" class="plain" id="change">Change player</button></div><p id="endtips" class="tips"></p></div>
   </section>
 
   <div id="corner">
@@ -96,49 +100,51 @@
   function trouble(words) { const l = document.getElementById('loading'); if (l) { l.textContent = words; l.classList.add('stuck'); } }
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js" onerror="trouble('The game needs the internet to start. Check your connection, then reload the page.')"></script>
-<script src="js/settings.js?v=8bcb322e"></script>
-<script src="js/words.js?v=8bcb322e"></script>
-<script src="js/case.js?v=8bcb322e"></script>
-<script src="js/kit.js?v=8bcb322e"></script>
-<script src="js/paintbox.js?v=8bcb322e"></script>
-<script src="js/look.js?v=8bcb322e"></script>
-<script src="js/build.js?v=8bcb322e"></script>
-<script src="js/jungle.js?v=8bcb322e"></script>
-<script src="js/plan.js?v=8bcb322e"></script>
-<script src="js/yards.js?v=8bcb322e"></script>
-<script src="js/houses.js?v=8bcb322e"></script>
-<script src="js/street.js?v=8bcb322e"></script>
-<script src="js/neighborhood.js?v=8bcb322e"></script>
-<script src="js/paths.js?v=8bcb322e"></script>
-<script src="js/bones.js?v=8bcb322e"></script>
-<script src="js/heads.js?v=8bcb322e"></script>
-<script src="js/clothes.js?v=8bcb322e"></script>
-<script src="js/moves.js?v=8bcb322e"></script>
-<script src="js/people.js?v=8bcb322e"></script>
-<script src="js/guns.js?v=8bcb322e"></script>
-<script src="js/paint.js?v=8bcb322e"></script>
-<script src="js/camp.js?v=8bcb322e"></script>
-<script src="js/storm.js?v=8bcb322e"></script>
-<script src="js/fighter.js?v=8bcb322e"></script>
-<script src="js/brain.js?v=8bcb322e"></script>
-<script src="js/folks.js?v=8bcb322e"></script>
-<script src="js/shades.js?v=8bcb322e"></script>
-<script src="js/clues.js?v=8bcb322e"></script>
-<script src="js/clay.js?v=8bcb322e"></script>
-<script src="js/beasts.js?v=8bcb322e"></script>
-<script src="js/animals.js?v=8bcb322e"></script>
-<script src="js/pits.js?v=8bcb322e"></script>
-<script src="js/goods.js?v=8bcb322e"></script>
-<script src="js/pack.js?v=8bcb322e"></script>
-<script src="js/sound.js?v=8bcb322e"></script>
-<script src="js/controls.js?v=8bcb322e"></script>
-<script src="js/hands.js?v=8bcb322e"></script>
-<script src="js/screen.js?v=8bcb322e"></script>
-<script src="js/notebook.js?v=8bcb322e"></script>
-<script src="js/supper.js?v=8bcb322e"></script>
-<script src="js/world.js?v=8bcb322e"></script>
-<script src="js/mystery.js?v=8bcb322e"></script>
-<script src="js/horde.js?v=8bcb322e"></script>
-<script src="js/game.js?v=8bcb322e"></script>
+<script src="js/settings.js?v=3a1b7cb2"></script>
+<script src="js/words.js?v=3a1b7cb2"></script>
+<script src="js/case.js?v=3a1b7cb2"></script>
+<script src="js/kit.js?v=3a1b7cb2"></script>
+<script src="js/paintbox.js?v=3a1b7cb2"></script>
+<script src="js/look.js?v=3a1b7cb2"></script>
+<script src="js/build.js?v=3a1b7cb2"></script>
+<script src="js/jungle.js?v=3a1b7cb2"></script>
+<script src="js/plan.js?v=3a1b7cb2"></script>
+<script src="js/yards.js?v=3a1b7cb2"></script>
+<script src="js/houses.js?v=3a1b7cb2"></script>
+<script src="js/street.js?v=3a1b7cb2"></script>
+<script src="js/neighborhood.js?v=3a1b7cb2"></script>
+<script src="js/paths.js?v=3a1b7cb2"></script>
+<script src="js/bones.js?v=3a1b7cb2"></script>
+<script src="js/heads.js?v=3a1b7cb2"></script>
+<script src="js/clothes.js?v=3a1b7cb2"></script>
+<script src="js/moves.js?v=3a1b7cb2"></script>
+<script src="js/people.js?v=3a1b7cb2"></script>
+<script src="js/guns.js?v=3a1b7cb2"></script>
+<script src="js/paint.js?v=3a1b7cb2"></script>
+<script src="js/camp.js?v=3a1b7cb2"></script>
+<script src="js/storm.js?v=3a1b7cb2"></script>
+<script src="js/fighter.js?v=3a1b7cb2"></script>
+<script src="js/brain.js?v=3a1b7cb2"></script>
+<script src="js/folks.js?v=3a1b7cb2"></script>
+<script src="js/shades.js?v=3a1b7cb2"></script>
+<script src="js/clues.js?v=3a1b7cb2"></script>
+<script src="js/clay.js?v=3a1b7cb2"></script>
+<script src="js/beasts.js?v=3a1b7cb2"></script>
+<script src="js/animals.js?v=3a1b7cb2"></script>
+<script src="js/pits.js?v=3a1b7cb2"></script>
+<script src="js/goods.js?v=3a1b7cb2"></script>
+<script src="js/poop.js?v=3a1b7cb2"></script>
+<script src="js/spray.js?v=3a1b7cb2"></script>
+<script src="js/pack.js?v=3a1b7cb2"></script>
+<script src="js/sound.js?v=3a1b7cb2"></script>
+<script src="js/controls.js?v=3a1b7cb2"></script>
+<script src="js/hands.js?v=3a1b7cb2"></script>
+<script src="js/screen.js?v=3a1b7cb2"></script>
+<script src="js/notebook.js?v=3a1b7cb2"></script>
+<script src="js/supper.js?v=3a1b7cb2"></script>
+<script src="js/world.js?v=3a1b7cb2"></script>
+<script src="js/mystery.js?v=3a1b7cb2"></script>
+<script src="js/horde.js?v=3a1b7cb2"></script>
+<script src="js/game.js?v=3a1b7cb2"></script>
 </body>
 </html>

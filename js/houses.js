@@ -56,11 +56,11 @@ const Houses = (() => {
   }
   function sill(S, F, u0, u1, v, seed) { const n = Math.round((u1 - u0) / .076), w = (u1 - u0) / n; for (let i = 0; i < n; i++) S.cube(w - .010, .085, .15, ...F.at(u0 + w * (i + .5), v - .038, -.018), { layer: 'stucco', color: REDS[Math.floor(hash2(i + seed, 13) * REDS.length)], uvs: 2, hit: false }, { ry: F.ry, rx: .16 }); }
   const lin = v => v / .478;
-  function pane(S, F, u0, u1, v0, v1, o, seed, drape = 'curtains') {
+  function pane(S, F, u0, u1, v0, v1, o, seed, drape = 'curtains', lit = 0) {
     const blind = { blinds: [.20, .09], white: [.62, .46], dark: [.004, .004] }[drape], dim = drape === 'dark' ? .10 : .45, w = u1 - u0, h = v1 - v0, k = new Skin(), c = drape === 'curtains' ? Math.min(.22, w * .24) : 0, n = c ? Math.round(c / .028) : 0, us = blind ? [0, w] : [...range(0, c, n || 1).slice(0, c ? -1 : 0), ...range(c, w - c, 6), ...range(w - c, w, n || 1).slice(c ? 1 : 2)], vs = blind ? range(0, h, drape === 'dark' ? 8 : Math.round(h / .026)) : range(0, h, 7), id = new Map();
     for (let i = 1; i < us.length; i++) for (let j = 1; j < vs.length; j++) k.poly([[us[i - 1], vs[j - 1]], [us[i], vs[j - 1]], [us[i], vs[j]], [us[i - 1], vs[j]]].map(([a, b]) => { const p = F.at(u0 + a, v0 + b, o); id.set(p, 0); return p; }), [[0, 0], [.2, 0], [.2, .2], [0, .2]], F.n);
     const [ox, , oz] = F.at(u0, 0, o), [ex, , ez] = F.at(u1, 0, o), [X0, Z0] = S.at(ox, oz), [X1, Z1] = S.at(ex, ez), dx = (X1 - X0) / w, dz = (Z1 - Z0) / w;
-    return S.skin(k, { layer: 'plain', gloss: drape === 'dark' ? .55 : .96, color: (x, y, z) => {
+    return S.skin(k, { layer: 'plain', gloss: drape === 'dark' ? .55 : .96, lit: lit || .004, color: (x, y, z) => {
       const u = (x - X0) * dx + (z - Z0) * dz, v = (y - S.y - v0) / h, line = .46 + .22 * noise2(u * 2.6 + seed * 3.1, seed) + .10 * noise2(u * 9 + seed, 4), sky = smooth(line - .07, line + .07, v), g = [lerp(.016, .105, sky), lerp(.022, .185, sky), lerp(.022, .340, sky)].map(q => q * lerp(.75, 1.1, v));
       if (blind) { const s = Math.round((y - S.y - v0) / .026) & 1 ? blind[0] : blind[1]; return g.map(q => lin(q * dim + s)); }
       if (c && (u < c + .002 || u > w - c - .002)) { const f = .14 + .055 * Math.cos((u < c + .002 ? u : w - u) * TAU / .11); return g.map((q, i) => lin(q * .42 + f * [1, .97, .90][i])); }
@@ -68,10 +68,12 @@ const Houses = (() => {
     } });
   }
   const TRIM = '#443933';
+  const lamps = [], here = (S, F, u, v, o = 0) => { const [x, y, z] = F.at(u, v, o), [X, Z] = S.at(x, z); return [X, S.y + y, Z]; };
+  function lightOn(S, F, u, v, share = .52) { const [X, Y, Z] = here(S, F, u, v), a = hash2(Math.round(X * 7.3), Math.round(Z * 5.1 + Y * 3.7)); return a < share ? .40 + .24 * hash2(Math.round(Z * 9.1), Math.round(X * 4.3 + Y * 6.1)) : 0; }
   function win(S, F, h, { across = 1, hung = true, trim = TRIM, seed = 1, drape = 'curtains', deep = .10, layer = 'brick', brick = AS_IS, bricks = true, sash = trim, line = null } = {}) {
     const { u0, u1, v0, v1 } = h, t = .055, look = { layer: 'plain', color: sash, gloss: .25, hit: false }, turned = { ry: F.ry }, bar = (w, hh, u, v, o = -deep + .035, d = .055) => S.cube(w, hh, d, ...F.at(u, v, o), look, turned); reveal(S, F, h, deep, { color: brick }, layer);
     bar(u1 - u0, t, (u0 + u1) / 2, v1 - t / 2); bar(u1 - u0, t, (u0 + u1) / 2, v0 + t / 2); bar(t, v1 - v0, u0 + t / 2, (v0 + v1) / 2); bar(t, v1 - v0, u1 - t / 2, (v0 + v1) / 2);
-    const W = (u1 - u0) / across; for (let i = 0; i < across; i++) { const a = u0 + W * i, b = a + W; if (i) bar(.10, v1 - v0, a, (v0 + v1) / 2, -deep + .045); if (hung) bar(W - t, .045, (a + b) / 2, (v0 + v1) / 2, -deep + .03); pane(S, F, a + .02, b - .02, v0 + .02, v1 - .02, -deep + .012, seed + i * 7, drape); if (line) { const l0 = a + (i ? .05 : t), l1 = b - (i < across - 1 ? .05 : t), vs = hung ? [[v0 + t, (v0 + v1) / 2 - .022], [(v0 + v1) / 2 + .022, v1 - t]] : [[v0 + t, v1 - t]], thin = (w, hh, u, v) => S.cube(w, hh, .012, ...F.at(u, v, -deep + .022), { ...look, color: line }, turned); for (const [c, d] of vs) { for (const u of [l0 + .006, l1 - .006]) thin(.012, d - c, u, (c + d) / 2); for (const v of [c + .006, d - .006]) thin(l1 - l0, .012, (l0 + l1) / 2, v); } } }
+    const W = (u1 - u0) / across, glow = drape === 'dark' ? 0 : lightOn(S, F, (u0 + u1) / 2, (v0 + v1) / 2); for (let i = 0; i < across; i++) { const a = u0 + W * i, b = a + W; if (i) bar(.10, v1 - v0, a, (v0 + v1) / 2, -deep + .045); if (hung) bar(W - t, .045, (a + b) / 2, (v0 + v1) / 2, -deep + .03); pane(S, F, a + .02, b - .02, v0 + .02, v1 - .02, -deep + .012, seed + i * 7, drape, glow); if (line) { const l0 = a + (i ? .05 : t), l1 = b - (i < across - 1 ? .05 : t), vs = hung ? [[v0 + t, (v0 + v1) / 2 - .022], [(v0 + v1) / 2 + .022, v1 - t]] : [[v0 + t, v1 - t]], thin = (w, hh, u, v) => S.cube(w, hh, .012, ...F.at(u, v, -deep + .022), { ...look, color: line }, turned); for (const [c, d] of vs) { for (const u of [l0 + .006, l1 - .006]) thin(.012, d - c, u, (c + d) / 2); for (const v of [c + .006, d - .006]) thin(l1 - l0, .012, (l0 + l1) / 2, v); } } }
     if (bricks) { lintel(S, F, u0 - .02, u1 + .02, v1, seed); sill(S, F, u0 - .05, u1 + .05, v0, seed); }
     return S;
   }
@@ -98,8 +100,9 @@ const Houses = (() => {
   }
   function lamp(S, F, u, v) {
     const dark = { layer: 'metal', color: '#221D1B', gloss: .45 }, T = { ry: F.ry }, o = .14, at = (y, q = o) => F.at(u, v + y, q), spin = (p, look, n = 14) => S.put(SHAPE.spin(p, n), ...at(0), T, look), body = [[.055, -.145], [.080, -.10], [.098, -.03], [.100, .02], [.078, .092]];
+    const [X, Y, Z] = here(S, F, u, v, o + .10), on = hash2(Math.round(X * 3.1), Math.round(Z * 8.3)) < .82; if (on) lamps.push({ x: X, y: Y, z: Z });
     S.box(.095, .20, .022, ...at(.03, .011), { ...dark, bevel: .008 }, T); S.put(SHAPE.pipe([[0, .10, .02 - o], [0, .17, .05 - o], [0, .245, .10 - o], [0, .245, .13 - o], [0, .20, 0]], .009, 14, 6), ...at(0), T, dark);
-    spin([[0, -.225], [.015, -.21], [.013, -.19], [.030, -.172], [.060, -.155], [.060, -.142], [0, -.142]], dark); spin(body, { layer: 'plain', color: '#4C555C', gloss: .97 }); spin([[0, .088], [.086, .088], [.096, .096], [.088, .108], [.050, .156], [.022, .176], [.012, .186], [.010, .205], [0, .21]], dark);
+    spin([[0, -.225], [.015, -.21], [.013, -.19], [.030, -.172], [.060, -.155], [.060, -.142], [0, -.142]], dark); spin(body, { layer: 'plain', color: '#4C555C', gloss: .97, lit: on ? 1 : 0 }); spin([[0, .088], [.086, .088], [.096, .096], [.088, .108], [.050, .156], [.022, .176], [.012, .186], [.010, .205], [0, .21]], dark);
     for (let i = 0; i < 6; i++) S.put(SHAPE.pipe(body.map(([r, y]) => [Math.sin(i * TAU / 6 + .26) * (r + .002), y, Math.cos(i * TAU / 6 + .26) * (r + .002)]), .0055, 6, 4), ...at(0), T, { ...dark, hit: false }); { const [x, , z] = F.at(u, v, .13); S.turned(x, z, .24, .26, v - .24, v + .27, F.ry); }
   }
   function vent(S, F, u, v, w, h, color = TRIM) { const look = { layer: 'plain', color, gloss: .15 }, T = { ry: F.ry }; for (const s of [-1, 1]) { S.cube(.055, h + .11, .05, ...F.at(u + s * (w / 2 + .027), v, .015), look, T); S.cube(w, .055, .05, ...F.at(u, v + s * (h / 2 + .027), .015), look, T); } S.cube(w, h, .01, ...F.at(u, v, .002), { layer: 'plain', color: '#0E0C0A' }, T); const n = Math.round(h / .062); for (let i = 0; i < n; i++) S.cube(w, .046, .010, ...F.at(u, v - h / 2 + h * (i + .5) / n, .022), { ...look, hit: false }, { ry: F.ry, rx: .50 }); }
@@ -284,5 +287,5 @@ const Houses = (() => {
       air: (S, { right, SR, V }) => { hood(S, 11.84, right(11.84), -9.37, Math.atan(SR), '#C9CACA', 1.35); stack(S, 13.0, 2.53 + 1.02 * (V + .31 - 13.0), -14.1, .62); spout(S, 13.1, -10.28, 1, 0, 2.53, .31, '#7D705F'); } },
   };
   function build(solid, lot, { style = WEARS[lot.id] || 'taupe', open = false } = {}) { const S = new Site(solid, lot.x, lot.y, lot.z, lot.yaw, lot.flip), look = HOMES[lot.id] || { ...STYLES[style], plain: PLAIN.includes(lot.id) }; BRICK = look.brick || AS_IS; MODELS[lot.model](S, look, lot.id * 5 + 3, { open }); return S; }
-  return { Site, Skin, Roof, STYLES, face, wall, reveal, win, pane, lamp, eave, spout, build };
+  return { Site, Skin, Roof, STYLES, face, wall, reveal, win, pane, lamp, eave, spout, build, lamps };
 })();

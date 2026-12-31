@@ -501,6 +501,8 @@ const Jungle = (() => {
     key: 'jungle', name: 'Jungle', growing: 'Growing the jungle', label: 'A jungle with a stone temple, seen through your paintball goggles',
     build, cull, ground, toWater: toRiver, toRiver, trail, fence, chart, parts: build, SPOTS, STARTS, WATER, EDGE, GIANTS, LAMPS, HALF, REACH: 47, surfaces: () => Paintbox.surfaces(), leaves: size => Paintbox.leaves(size),
     DAY: { sun: [.50, .80, .34], span: 62, land: LAND, fogAmt: .0118, sunCol: [4.9, 3.95, 2.60], skyCol: [.90, 1.15, 1.04], gndCol: [.46, .52, .29], fogCol: [.225, .40, .325], fogSun: [1.30, 1.12, .66], heaven: [1.085, 1.61, 1.68] },
+    NIGHT: { night: true, see: 14, sun: [.50, .80, .34], span: 62, land: LAND, fogAmt: .0118, sunCol: [.36, .50, .78], skyCol: [.050, .078, .135], gndCol: [.020, .030, .034], fogCol: [.012, .022, .040], fogSun: [.07, .10, .17], heaven: [.010, .020, .055], toe: [0, .002, .006] },
+    get LIGHTS() { const big = Look.glows(LAMPS); return [...big, ...glows.filter(([x, , z]) => !big.some(b => Math.hypot(b.x - x, b.z - z) < b.r * .7)).map(([x, y, z, s]) => ({ x, y: y + .2, z, r: 2.0 + s * 1.3, col: [.20, 1.0, .88] }))]; },
     STAGE: { x: 2, z: 15.2, yaw: 0 },
     MIDDLE: [2, 0],
     HEART: [2, 19.5], ROAM: 40,

@@ -13,10 +13,11 @@ const SETTINGS = {
 const HORDE = {
   holdOut: 120, health: 100, medKit: 40, safe: 1.0, hopper: 40, refill: 9, toyLasts: 7, toysMost: 3, strength: 3,
   powerLasts: { speed: 12, strength: 12, ghost: 10, endless: 10 },
+  spray: { reach: 4.5, lasts: 11, scare: 4, most: 1 },
   levels: {
-    easy:   { dogs: 5, bite: .7,  every: 3.4, boss: 55,  pits: 22 },
-    medium: { dogs: 7, bite: 1,   every: 2.6, boss: 80,  pits: 16 },
-    hard:   { dogs: 9, bite: 1.3, every: 1.9, boss: 110, pits: 11 },
+    easy:   { dogs: 5, bite: .7,  every: 3.4, boss: 55,  pits: 22, piles: 7,  stuck: 2.0 },
+    medium: { dogs: 7, bite: 1,   every: 2.6, boss: 80,  pits: 16, piles: 10, stuck: 2.6 },
+    hard:   { dogs: 9, bite: 1.3, every: 1.9, boss: 110, pits: 11, piles: 13, stuck: 3.2 },
   },
 };
 const BREEDS = {
@@ -29,6 +30,7 @@ const BREEDS = {
   chihuahua: { kind: 5, name: 'Super Chihuahua', tint: '#FF7A6B', hits: 10, bite: 12, speed: 6.8, share: 0, only: 1 },
 };
 const MARLEY = { kind: 7, name: 'Marley', tint: '#C9B79C', big: 6, charge: 22, bark: 9, stomp: 18 };
+const RANK = { easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Expert' };
 const LEVELS = {
   easy:   { react: 1.25, hit: .08, see: 28, burst: [1, 3], rest: [1.4, 2.5], speed: .74, dodge: .10, hunt: .15, breath: 6, team: false },
   medium: { react: .70,  hit: .12, see: 38, burst: [2, 4], rest: [.8, 1.7],  speed: .88, dodge: .45, hunt: .35, breath: 4, team: true },

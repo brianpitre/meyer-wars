@@ -9,6 +9,7 @@ const Goods = (() => {
     ball:     { s: 1.3, glow: [.9, 1, .42], hex: '#D8F04A', toy: true, rest: .075, back: [9, 15] },
     bone:     { s: 1.3, glow: [.5, .8, 1], hex: '#6FC0FF', toy: true, rest: .038, back: [9, 15] },
     chicken:  { s: 1.2, glow: [1, .88, .4], hex: '#F6C945', toy: true, rest: .078, lay: Math.PI / 2, back: [9, 15] },
+    spray:    { s: 1.5, glow: [.80, .56, 1], hex: '#C9A2FF', spray: true, back: [24, 36] },
   };
   const TOYS = ['ball', 'bone', 'chicken'], POWERS = ['speed', 'strength', 'ghost', 'endless'];
   let scene, shapes = null, looks, items = [], thrown = {}, lure = null, on = {}, built = false;
@@ -38,6 +39,13 @@ const Goods = (() => {
       m.add(SHAPE.cyl(.0005, .014, .04, 12), place(0, .186, .054, { rx: Math.PI / 2 }), O, { gloss: .45 }); m.add(SHAPE.ball(.012, 10, 8), place(0, .166, .040, { sy: 1.3 }), RED, { gloss: .45 });
       for (const s of [1, -1]) { m.add(SHAPE.ball(.0062, 8, 6), place(s * .030, .193, .024), '#15181C', { gloss: .8 }); m.add(SHAPE.cyl(.008, .008, .085, 8), place(s * .026, -.232, 0), O, { gloss: .4 }); m.add(SHAPE.ball(.017, 10, 8), place(s * .026, -.278, .012, { sy: .36, sz: 1.6 }), O, { gloss: .4 }); }
       out.chicken = m.geometry(); }
+    { const m = new Mold(), P = '#8A55D8', TIN = '#C9CDD2', R = .032;
+      m.add(SHAPE.cyl(R, R, .142, 30), place(0, -.013, 0), P, { gloss: .6 }); for (const y of [-.088, .062]) m.add(SHAPE.cyl(R + .0016, R + .0016, .008, 30), place(0, y, 0), TIN, { gloss: .75 });
+      m.add(SHAPE.spin([[0, .093], [.0175, .093], [.0180, .088], [.0245, .081], [.0295, .072], [.0312, .066], [0, .066]], 30), null, TIN, { gloss: .75 });
+      m.add(SHAPE.cyl(.006, .006, .012, 12), place(0, .098, 0), TIN, { gloss: .7 }); m.add(SHAPE.cyl(.0125, .0135, .020, 20), place(0, .113, 0), W, { gloss: .45 }); m.add(SHAPE.cyl(.0034, .0034, .009, 10), place(0, .115, .0145, { rx: Math.PI / 2 }), DARK, { gloss: .4 });
+      m.add(SHAPE.cyl(R + .0006, R + .0006, .078, 30), place(0, -.014, 0), W, { gloss: .3 }); for (const y of [.031, -.059]) m.add(SHAPE.cyl(R + .0008, R + .0008, .006, 30), place(0, y, 0), '#FFD23F', { gloss: .4 });
+      for (const s of [1, -1]) for (const [x, y, r, tall] of [[0, -.026, .0115, .86], [-.0135, -.008, .0052, 1.25], [-.0048, .001, .0055, 1.25], [.0048, .001, .0055, 1.25], [.0135, -.008, .0052, 1.25]]) { const a = Math.asin(x / R); m.add(SHAPE.ball(r, 12, 8), place(Math.sin(a) * (R + .0006), y, s * Math.cos(a) * (R + .0006), { ry: s > 0 ? a : Math.PI - a, sy: tall, sz: .12 }), P, { gloss: .4 }); }
+      out.spray = m.geometry(); }
     return out;
   }
   class Item {
@@ -51,10 +59,11 @@ const Goods = (() => {
   }
   function build(S) {
     if (built) return; built = true; scene = S; shapes = make(); looks = { toy: Look.toy({ rim: .22, glow: .22 }), ghost: Look.toy({ rim: .5, rimCol: [.7, .9, 1.2], glow: .75 }) };
-    for (let i = 0; i < 3; i++) items.push(new Item('kit')); for (const k of POWERS) items.push(new Item(k)); for (let i = 0; i < 4; i++) items.push(new Item(TOYS[i % 3]));
+    for (let i = 0; i < 3; i++) items.push(new Item('kit')); for (const k of POWERS) items.push(new Item(k)); for (let i = 0; i < 4; i++) items.push(new Item(TOYS[i % 3])); items.push(new Item('spray'));
     for (const k of TOYS) { const m = new THREE.Mesh(shapes[k], looks.toy); m.visible = false; m.scale.setScalar(KIND[k].s); scene.add(m); thrown[k] = m; }
   }
-  const dry = p => p && p.y > Here.WATER + .12 && !Pits.at(p.x, p.z, 1.4);
+  const inCamp = (p, r = 5) => { if (!Camp.on) return false; const [cx, cz] = Camp.out(0, 0); return Math.hypot(p.x - cx, p.z - cz) < r; };
+  const dry = p => p && p.y > Here.WATER + .12 && !Pits.at(p.x, p.z, 1.4) && !inCamp(p);
   const clear = (p, far) => items.every(i => i.gone || Math.hypot(i.x - p.x, i.z - p.z) > far) && Game.hidden.every(h => h.gone || Math.hypot(h.x - p.x, h.z - p.z) > 3);
   function open(you, min, max, far) { for (let k = 0; k < 40; k++) { const p = Paths.around(you.body, min, max); if (dry(p) && clear(p, far) && Plan.toRoad(p.x, p.z) < 7 && Walk.floors(p.x, p.z).length < 2) return p; } return null; }
   function hidden(you) {
@@ -64,7 +73,7 @@ const Goods = (() => {
     return [null, -1];
   }
   function lay(it, you, first = false) {
-    if (it.K.power) { const [p, s] = hidden(you); if (p) it.put(p, s); else it.back = 3; }
+    if (it.K.power || it.K.spray) { const [p, s] = hidden(you); if (p) it.put(p, s); else it.back = 3; }
     else { const p = it.K.toy ? open(you, first ? 6 : 9, first ? 34 : 44, 7) : open(you, first ? 14 : 16, first ? 44 : 55, 16); if (p) { if (it.K.toy) { it.kind = pick(TOYS); it.K = KIND[it.kind]; it.mesh.geometry = shapes[it.kind]; it.mesh.scale.setScalar(it.K.s); it.m.uniforms.color.value.set(...it.K.glow); } it.put(p); } else it.back = 3; }
   }
   function begin(you, hooks) { end(); on = hooks; for (const it of items) lay(it, you, true); }
@@ -108,6 +117,6 @@ const Goods = (() => {
     }
     if (lure) fly(lure, dt);
   }
-  const pings = () => items.filter(i => !i.gone && !i.K.power).map(i => i.K.toy ? { x: i.x, z: i.z, t: 3, hex: i.K.hex } : { x: i.x, z: i.z, t: 3, hex: '#FFFFFF', mark: '+', ink: '#D5322C' });
-  return { build, begin, end, tick, toss, holds, pings, KIND, TOYS, POWERS, get lure() { return lure; }, get items() { return items; }, get built() { return built; }, get shapes() { return shapes; } };
+  const pings = () => items.filter(i => !i.gone && !i.K.power && !i.K.spray).map(i => i.K.toy ? { x: i.x, z: i.z, t: 3, hex: i.K.hex } : { x: i.x, z: i.z, t: 3, hex: '#FFFFFF', mark: '+', ink: '#D5322C' });
+  return { build, begin, end, tick, toss, holds, pings, inCamp, KIND, TOYS, POWERS, get lure() { return lure; }, get items() { return items; }, get built() { return built; }, get shapes() { return shapes; } };
 })();
