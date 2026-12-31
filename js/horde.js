@@ -16,17 +16,17 @@ const Horde = (() => {
   }
   function begin(place) {
     you = Game.you; level = Game.level; lv = HORDE.levels[level] || HORDE.levels.medium; on = true; document.body.classList.add('horde'); document.body.classList.remove('ghost');
-    hp = HORDE.health; toys = []; power = {}; fill = HORDE.hopper; quiet = 9; phase = 'horde'; left = HORDE.holdOut; sendIn = .4; pitIn = lv.pits * .6; chiIn = 34; endIn = 0; said = {}; inPit = null; stats = { shooed: 0, bites: 0, kits: 0, toys: 0, powers: 0, poops: 0, sprays: 0 }; cans = 0; mired = 0; mire = null; you.rooted = false; stung = 9; sting = 0;
+    hp = HORDE.health; toys = []; power = {}; fill = HORDE.hopper; quiet = 9; phase = 'horde'; left = HORDE.holdOut; sendIn = .4; pitIn = lv.pits * .6; chiIn = 34; endIn = 0; said = {}; inPit = null; stats = { shooed: 0, bites: 0, kits: 0, toys: 0, powers: 0, poops: 0, sprays: 0 }; cans = 0; mired = 0; mire = null; you.rooted = false; stung = 9; sting = 0; Slobber.clear();
     const [x, z] = pick(Here.STARTS), p = Paths.spot(Paths.near(x, Here.ground(x, z), z)); you.home = p; you.body.put(p.x, p.y, p.z); you.yaw = Math.atan2(Here.MIDDLE[0] - p.x, Here.MIDDLE[1] - p.z); you.pitch = 0; you.hopper = fill; you.endless = false; you.boost = 1; you.body.spring = 1; place?.(p);
     Pits.begin({ caved, clear: awayFromDad }); Pack.begin(level, { bite, power: punch, shooed, fell, spotted, growing, grown, barked, stomp, called, bossHit, beaten, small, kissed, dodged, thud, sneezed, fizzled }); Goods.begin(you, { take, toyGone }); Poop.begin(you, { stepped }, lv.piles); Spray.begin({ gone: thinned }); shown = {}; hud();
   }
-  function over() { if (!on) return; on = false; phase = ''; Pack.end(); Goods.end(); Poop.end(); Spray.end(); Pits.end(); Shades.set([]); cans = 0; mired = 0; mire = null; stung = 9; $('bitten').style.opacity = 0; if (you) you.rooted = false; document.body.classList.remove('horde', 'ghost'); if (you) { you.hopper = null; you.endless = false; you.boost = 1; you.body.spring = 1; } for (const s of [0, 1, 2]) { Look.U.who.value[s].w = 0; Look.U.push.value[s].w = 0; } }
+  function over() { if (!on) return; on = false; phase = ''; Slobber.clear(); Pack.end(); Goods.end(); Poop.end(); Spray.end(); Pits.end(); Shades.set([]); cans = 0; mired = 0; mire = null; stung = 9; $('bitten').style.opacity = 0; if (you) you.rooted = false; document.body.classList.remove('horde', 'ghost'); if (you) { you.hopper = null; you.endless = false; you.boost = 1; you.body.spring = 1; } for (const s of [0, 1, 2]) { Look.U.who.value[s].w = 0; Look.U.push.value[s].w = 0; } }
   const once = (key, parts, sec = 3, times = 1) => { if ((said[key] = (said[key] || 0) + 1) <= times) Screen.say(parts, sec); };
-  function bite(dog, amount, push, ring) {
+  function bite(dog, amount, push, ring, how) {
     if (Game.state !== 'play' || you.safe > 0 || hp <= 0 || phase === 'won' || Spray.covers(you.body.x, you.body.z)) return; const n = Math.round((amount ?? dog.breed.bite) * lv.bite), b = you.body; hp = Math.max(0, hp - n); you.safe = HORDE.safe; you.flinch = 1; stats.bites++; pulse('life'); stung = 0; sting = clamp(.55 + n / 28, .78, 1);
-    Screen.hurtFrom(dog.body.x, dog.body.z, dog.tint); ring ? Sound.play.hurt() : Sound.play.bite?.(); Game.jolt(dog.boss ? 1 : .7); if (push && mire) unstick(true); if (push) { const k = ring ? 3.5 : 8.5; b.vx += push.x * k; b.vz += push.z * k; if (!ring) { b.vy = 4.2; b.on = false; } }
+    Screen.hurtFrom(dog.body.x, dog.body.z, dog.tint); if (how === 'kiss') { Slobber.hit(); Sound.play.slurp(); } else ring ? Sound.play.hurt() : Sound.play.bite?.(); Game.jolt(dog.boss ? 1 : .7); if (push && mire) unstick(true); if (push) { const k = ring ? 3.5 : 8.5; b.vx += push.x * k; b.vz += push.z * k; if (!ring) { b.vy = 4.2; b.on = false; } }
     if (hp <= 0) { phase = 'lost'; endIn = 1.1; lostTo = dog; Screen.say([['Dog pile! ', GOLD]], 2); return; }
-    if (dog.boss) Screen.say([[`${dog.name} `, dog.tint], ring ? `barked you over! −${n}` : `got you! −${n}`], 1.8); else if (hp <= 30) once('low', [['Health is low! ', '#FF6B5E'], 'Find a med kit: they are the crosses on the map.'], 3.5, 2); else once('bit', [['Chomp! ', dog.tint], 'Bites cost health. Med kits give it back.'], 3.2);
+    if (dog.boss) Screen.say([[`${dog.name} `, dog.tint], how === 'kiss' ? `gave you a big wet kiss! −${n}` : ring ? `barked you over! −${n}` : `got you! −${n}`], how === 'kiss' ? 2.4 : 1.8); else if (hp <= 30) once('low', [['Health is low! ', '#FF6B5E'], 'Find a med kit: they are the crosses on the map.'], 3.5, 2); else once('bit', [['Chomp! ', dog.tint], 'Bites cost health. Med kits give it back.'], 3.2);
   }
   let lostTo = null;
   const punch = b => (PUNCH[b.gun] || 1) * (power.strength ? HORDE.strength : 1);
@@ -34,7 +34,7 @@ const Horde = (() => {
     stats.shooed++; Screen.mark(true); Sound.play.outThem(); if (dog.key === 'chihuahua') { chiIn = 38; Screen.say([[`${dog.called} `, dog.tint], 'has had enough! For now.'], 2.6); }
     else once('shoo', [[`${dog.called} `, dog.tint], 'runs for home. Bigger dogs take more paint.'], 3);
   }
-  function fell(a) { if (a.boss) Screen.say([[`${a.name} `, a.tint], 'is stuck in the pothole! Paint him!'], 2.6); else once('fell', ['A dog fell into the pothole. It will take him a while to get out.'], 3); }
+  function fell(a) { if (a.boss) Screen.say([[`${a.name} `, a.tint], 'is stuck in the pothole! Paint her!'], 2.6); else once('fell', ['A dog fell into the pothole. It will take him a while to get out.'], 3); }
   const A = V3(), B = V3();
   function splash(b, x, y, z, not) { for (const d of Pack.known) { if (d === not) continue; const m = d.middle(A), far = m.distanceTo(B.set(x, y, z)); if (far > GUNS.coconut.splash || far > 1 && !Touch.clear(B, m)) continue; const n = B.clone().sub(m).normalize(), h = d.struck(m.clone().addScaledVector(n, 1.4), n.clone().negate(), 2.2, .05); if (h) d.painted(b, h, n.negate()); } }
   function bossTime() {
@@ -42,18 +42,18 @@ const Horde = (() => {
   }
   function spotted(m) { Screen.say([['Aww. ', m.tint], `It’s just little ${m.name}.`], 2.6); }
   function growing() { Game.jolt(.9); }
-  function grown(m) { Sound.play.growl?.(m.body.x, m.body.z); Screen.say([[`${m.name}! `, m.tint], 'Cover him in paint. And stay out of his way.'], 3.6); }
-  function barked(m) { const d = Math.hypot(m.body.x - you.body.x, m.body.z - you.body.z); Game.jolt(clamp(.6 - d / 40, .1, .6)); once('ring', ['Jump over his bark!'], 2.4, 2); }
+  function grown(m) { Sound.play.growl?.(m.body.x, m.body.z); Screen.say([[`${m.name}! `, m.tint], 'Cover her in paint. And stay out of her way.'], 3.6); }
+  function barked(m) { const d = Math.hypot(m.body.x - you.body.x, m.body.z - you.body.z); Game.jolt(clamp(.6 - d / 40, .1, .6)); once('ring', ['Jump over her bark!'], 2.4, 2); }
   function dodged() { once('dodge', [['Nice jump!', GOLD]], 1.4, 2); }
   function thud(m, k) { const d = Math.hypot(m.body.x - you.body.x, m.body.z - you.body.z); if (d < 16) Game.jolt(k * (1 - d / 16) * 2); }
   function stomp(m, t) {
     const b = you.body, d = Math.hypot(t.x - b.x, t.z - b.z); Sound.play.stomp?.(t.x, t.z); Game.jolt(clamp(1.1 - d / 14, .2, 1)); for (let i = 0; i < 22; i++) { const a = any(0, TAU); Paint.speck(t.x + Math.sin(a) * .8, t.y + .1, t.z + Math.cos(a) * .8, Math.sin(a) * any(1, 3.5), any(.3, 1.2), Math.cos(a) * any(1, 3.5), [.32, .28, .23], any(.3, .55), any(.8, 1.5), 0, { g: .3, d: 2, a: .32, bigger: 1.8 }); }
-    if (d < 3.1 && b.on && Math.abs(b.y - t.y) < 1.5) bite(m, MARLEY.stomp, { x: (b.x - t.x) / (d || 1), z: (b.z - t.z) / (d || 1) }); if (Pits.crack(t.x, t.z, 1.55, 2.2)) once('crack', ['He cracked the street!'], 2);
+    if (d < 3.1 && b.on && Math.abs(b.y - t.y) < 1.5) bite(m, MARLEY.stomp, { x: (b.x - t.x) / (d || 1), z: (b.z - t.z) / (d || 1) }); if (Pits.crack(t.x, t.z, 1.55, 2.2)) once('crack', ['She cracked the street!'], 2);
   }
-  function called() { const n = level === 'hard' ? 3 : 2; for (let i = 0; i < n; i++) Pack.send(null, you, 15, 30); Screen.say([['Marley ', MARLEY.tint], 'called his friends!'], 2.2); }
+  function called() { const n = level === 'hard' ? 3 : 2; for (let i = 0; i < n; i++) Pack.send(null, you, 15, 30); Screen.say([['Marley ', MARLEY.tint], 'called her friends!'], 2.2); }
   function bossHit() { pulse('boss'); }
-  function beaten(m) { phase = 'peace'; Spray.fade(); for (const d of Pack.out) d.leave(); Screen.mark(true); Sound.play.outThem(); Screen.say([[`${m.name} `, m.tint], 'has had enough!'], 3); }
-  function small(m) { Screen.say(['Oh. He only wanted to play.'], 3.4); }
+  function beaten(m) { phase = 'peace'; Slobber.hurry(); Spray.fade(); for (const d of Pack.out) d.leave(); Screen.mark(true); Sound.play.outThem(); Screen.say([[`${m.name} `, m.tint], 'has had enough!'], 3); }
+  function small(m) { Screen.say(['Oh. She only wanted to play.'], 3.4); }
   function kissed() { phase = 'won'; endIn = 1.5; }
   function stepped(pile) {
     if (mire || phase === 'lost' || phase === 'won' || Game.state !== 'play') return false; mired = lv.stuck; mire = pile; you.rooted = true; stats.poops++; Sound.play.squish?.(); Game.jolt(.3);
@@ -65,8 +65,8 @@ const Horde = (() => {
     cans--; stats.sprays++; const c = Spray.go(you), n = Pack.spook(c, HORDE.spray.scare); Game.jolt(.25); Screen.say([['Pssht! ', MIST], n ? 'They can’t stand it. Stay in the cloud!' : 'No dog will come into that cloud.'], 2.8);
   }
   function thinned() { if (on && Game.state === 'play' && phase !== 'peace') Screen.say([['The spray ', MIST], 'has blown away.'], 1.8); Sound.play.powerEnd?.(); }
-  function sneezed(m) { const s = m.beast.snout, b = you.body, dx = b.x - s.x, dz = b.z - s.z, d = Math.hypot(dx, dz) || 1; Game.jolt(clamp(1 - d / 30, .2, .8)); for (let i = 0; i < 30; i++) Paint.speck(s.x, s.y, s.z, dx / d * any(3, 9) + any(-2, 2), any(-.5, 2), dz / d * any(3, 9) + any(-2, 2), [1.2, 1.25, 1.3], any(.15, .4), any(.5, 1), 0, { g: 2, d: 2.4, a: .4, bigger: 2 }); Screen.say([[`${m.name} `, m.tint], 'sneezed! He can’t stand the stuff.'], 2.4); }
-  function fizzled() { once('fizz', ['His bark can’t get you in the cloud.'], 2.2); }
+  function sneezed(m) { const s = m.beast.snout, b = you.body, dx = b.x - s.x, dz = b.z - s.z, d = Math.hypot(dx, dz) || 1; Game.jolt(clamp(1 - d / 30, .2, .8)); for (let i = 0; i < 30; i++) Paint.speck(s.x, s.y, s.z, dx / d * any(3, 9) + any(-2, 2), any(-.5, 2), dz / d * any(3, 9) + any(-2, 2), [1.2, 1.25, 1.3], any(.15, .4), any(.5, 1), 0, { g: 2, d: 2.4, a: .4, bigger: 2 }); Screen.say([[`${m.name} `, m.tint], 'sneezed! She can’t stand the stuff.'], 2.4); }
+  function fizzled() { once('fizz', ['Her bark can’t get you in the cloud.'], 2.2); }
   function take(kind, K) {
     if (kind === 'kit') {
       if (hp >= HORDE.health) { if (!(said.full > Game.time - 5)) { said.full = Game.time; Screen.say(['Your health is full. Save this one for later.'], 1.8); } return false; }
@@ -87,7 +87,7 @@ const Horde = (() => {
   function toyGone() { }
   function caved(p) { const d = Math.hypot(p.x - you.body.x, p.z - you.body.z); if (d < 30) Game.jolt(clamp(1 - d / 24, .15, .9)); if (d < 22) once('hole', [['Pothole! ', GOLD], 'Dogs fall in, too.'], 2.8, 2); }
   function step(dt) {
-    const play = Game.state === 'play', cam = Game.cam, b = you.body; stung += dt;
+    const play = Game.state === 'play', cam = Game.cam, b = you.body; stung += dt; Slobber.tick(dt);
     if (play && (phase === 'lost' || phase === 'won')) { if ((endIn -= dt) < 0) return finish(phase === 'won'); }
     else if (play) {
       if (phase === 'horde') {
@@ -127,8 +127,9 @@ const Horde = (() => {
     for (const k of keys) { const e = $('pw-' + k); if (e) { e.querySelector('b').style.width = `${clamp(power[k] / HORDE.powerLasts[k]) * 100}%`; e.classList.toggle('late', power[k] < 3); } }
   }
   function finish(win) {
+    Slobber.clear();
     const c = Math.floor(Game.clock), time = `${Math.floor(c / 60)}:${String(c % 60).padStart(2, '0')}`, key = `${Game.mine('best')}-${Game.rank}`, was = Game.saved[key], fast = win && !Game.robot && (!was || Game.clock < was), name = Game.rankName, boss = Pack.marley, to = Math.ceil(left); if (fast) Game.keep(key, Game.clock);
-    const line = win ? `You sent ${stats.shooed} ${stats.shooed === 1 ? 'dog' : 'dogs'} home and wore ${MARLEY.name} out. He only wanted to play.` : boss ? `${MARLEY.name} got you. He could take ${Math.ceil(boss.hp)} more ${Math.ceil(boss.hp) === 1 ? 'paintball' : 'paintballs'}.` : `The dogs got you with ${Math.floor(to / 60)}:${String(to % 60).padStart(2, '0')} to go.`;
+    const line = win ? `You sent ${stats.shooed} ${stats.shooed === 1 ? 'dog' : 'dogs'} home and wore ${MARLEY.name} out. She only wanted to play.` : boss ? `${MARLEY.name} got you. She could take ${Math.ceil(boss.hp)} more ${Math.ceil(boss.hp) === 1 ? 'paintball' : 'paintballs'}.` : `The dogs got you with ${Math.floor(to / 60)}:${String(to % 60).padStart(2, '0')} to go.`;
     Game.won = win; Game.state = 'end'; Controls.live = false; Controls.letGo(); Game.flash(); Paint.clear(); Pits.end(); Goods.end(); Poop.end(); Spray.end(); mired = 0; mire = null; you.rooted = false; $('stuck').hidden = $('safe').hidden = true; shown.stuck = shown.safe = false; document.body.classList.remove('ghost'); Game.alone(win); Pack.stage(win, Game.stage, Here.STAGE.yaw, !win && !!boss); phase = 'end';
     Screen.mode('end'); Screen.$('game').style.setProperty('--you', you.guy.paint); Screen.ending(win, line, [['Time', time], ['Dogs sent home', String(stats.shooed)], ['Bites', String(stats.bites)], ['Toys thrown', String(stats.toys)]], fast ? (was ? `Your fastest win on ${name}!` : '') : '', { word: win ? 'Good dog!' : 'Dog pile!' });
     Sound.mood = win ? 'title' : 'off'; win ? Sound.play.win() : Sound.play.lose(); Game.log?.('end', win, time); setTimeout(() => { if (Game.state === 'end') Screen.$('again').focus({ preventScroll: true }); }, 60);

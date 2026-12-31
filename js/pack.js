@@ -150,7 +150,7 @@ const Pack = (() => {
           if (this.since < .7) face = to; A.bow = 1; A.wag = 1; A.perk = 1; if (this.left < 0) { this.dir = to; this.hitYou = false; this.be('charge', 2.3); } break; }
         case 'charge': {
           this.dir += clamp(turn(this.dir, to), -1.1 * dt, 1.1 * dt); w.x = Math.sin(this.dir); w.z = Math.cos(this.dir); w.speed = 10.5; face = this.dir; swift = 12; A.open = 1; A.perk = 0;
-          if (!this.hitYou && d < 1.0 + b.r && Math.abs(y.y - b.y) < 1.9) { this.hitYou = true; on.bite(this, MARLEY.charge, { x: w.x, z: w.z }); }
+          if (!this.hitYou && d < 1.0 + b.r && Math.abs(y.y - b.y) < 1.9) { this.hitYou = true; on.bite(this, MARLEY.charge, { x: w.x, z: w.z }, false, 'kiss'); }
           if (this.left < 0 || dx * w.x + dz * w.z < -2.5 || this.stuck > .25 || b.bump && this.since > .35) this.be('tired', this.hitYou ? 1.7 : 2.7); break; }
         case 'sneeze': {
           face = to; A.perk = 0; const u = this.since, back = smooth(0, .95, u), out_ = smooth(.95, 1.10, u);

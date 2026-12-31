@@ -35,7 +35,7 @@ const Game = (() => {
     return out;
   }
   const show = () => Screen.picked(pickd, GUYS, ranked(), pill), mine = (word, key = pill) => key === 'jungle' ? word : `${word}-${key}`;
-  function warm() { Hands.dress(GUYS[0]); for (const id of Object.keys(GUNS)) { Hands.hold(id); Hands.update(.016, cam, { zoom: 0, run: 0, walked: 0, speed: 0, lookX: 0, lookY: 0, kick: 0, air: 0, fall: 0, swapping: 0, time: 0, sinceShot: 1, shots: 0 }); R.render(Hands.scene, Hands.cam); } R.compile(S, cam); for (const f of G.fighters) f.person.ready(R, ['calm', 'calm shut', 'focus', 'focus shut', 'joy', 'ouch', 'worry']); Camp.person.ready(R, ['hum', 'hum shut', 'calm', 'calm shut', 'grin', 'worry', 'ouch', 'focus']); }
+  function warm() { Hands.dress(GUYS[0]); for (const id of Object.keys(GUNS)) { Hands.hold(id); Hands.update(.016, cam, { zoom: 0, run: 0, walked: 0, speed: 0, lookX: 0, lookY: 0, kick: 0, air: 0, fall: 0, swapping: 0, time: 0, sinceShot: 1, shots: 0 }); R.render(Hands.scene, Hands.cam); } R.compile(S, cam); Slobber.warm(R); for (const f of G.fighters) f.person.ready(R, ['calm', 'calm shut', 'focus', 'focus shut', 'joy', 'ouch', 'worry']); Camp.person.ready(R, ['hum', 'hum shut', 'calm', 'calm shut', 'grin', 'worry', 'ouch', 'focus']); }
   function size() { const w = innerWidth, h = innerHeight; if (!w || !h) return; R.setPixelRatio(Math.min(devicePixelRatio || 1, cheap ? 1.5 : 2) * Q.px); R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); Screen.measure(); }
   const EASE = [[1, 1], [.86, 1], [.74, .8], [.62, .66], [.5, .52]];
   function ease(i) { Q.at = clamp(i, 0, EASE.length - 1); [Q.px, Look.U.thin.value] = EASE[Q.at]; Q.good = 0; keep('ease', Q.at); size(); }
@@ -231,7 +231,7 @@ const Game = (() => {
     if (s === 'end' && Mystery.on) Mystery.after(dt);
     else if (s === 'title' || s === 'end') {
       for (const f of G.fighters) { if (f.gone) continue; if (s === 'title') { f.cheerFor = Math.max(0, (f.cheerFor || 0) - dt); f.stance = f.cheerFor > .1 ? Moves.won(f.name) : null; f.mood = f.stance ? 'joy' : 'calm'; const v = (ahead(f.slot) + (f.slot === pickd ? .42 : 0) - f.near) * 5; f.near += v * dt; [f.body.x, f.body.z] = stage(beside(f.slot), f.near); f.body.vx = v * Math.sin(f.yaw); f.body.vz = v * Math.cos(f.yaw); f.body.y = Here.ground(f.body.x, f.body.z); } f.tick(dt); f.person.gun.tick(0); f.pose(dt, G.time); f.person.shadow(f.slot); }
-      stageCam(dt); if (s === 'end' && Horde.on) Horde.after(dt); if (s === 'end' && won && Math.random() < dt * 5) { const c = you.color, [x, z] = stage((Math.random() - .5) * 5, -.8 + Math.random() * 1.4); Paint.burst(x, Here.ground(x, z) + 2.6 + Math.random() * .9, z, 0, 1, 0, Math.random() < .6 ? c : [1.6, 1.5, 1.1], 26, 3.4, .03); Sound.play.splat(x, z, .8); }
+      stageCam(dt); if (s === 'end' && Horde.on) Horde.after(dt); if (s === 'end' && won && Math.random() < dt * 5) { const c = you.color, [x, z] = stage((Math.random() - .5) * 5, -.8 + Math.random() * 1.4); Paint.burst(x, Here.ground(x, z) + 2.6 + Math.random() * .9, z, 0, 1, 0, Math.random() < .6 ? c : [1.6, 1.5, 1.1], 26, 3.4, .03); }
     } else if (s === 'zap') { zapStep(dt); if (G.state !== 'zap') return; }
     else {
       if (s === 'count') { G.count -= dt; const n = Math.ceil(G.count - .6); if (n !== G.said) { G.said = n; if (n > 0) { Screen.count(String(n)); Sound.play.count(null, 0, false); } else { Screen.count('Go!'); Sound.play.count(null, 0, true); G.state = 'play'; setTimeout(() => Screen.count(''), 950); } } }
@@ -247,11 +247,11 @@ const Game = (() => {
       Paint.fly(dt, [...G.fighters, ...(Mystery.on ? Mystery.known : []), ...(Horde.on ? Horde.known : []), ...(Camp.on ? [Camp.man] : [])], on, { who: you, x: cam.position.x, y: cam.position.y, z: cam.position.z }); for (let i = pings.length - 1; i >= 0; i--) if ((pings[i].t -= dt) <= 0) pings.splice(i, 1);
       Screen.safe(you.safe > .1 && !you.out); Screen.gun(you); Screen.tick(dt, you); if ((mapIn -= dt) < 0) { mapIn = 1 / 30; Screen.map(you, Mystery.on ? Mystery.pings : Horde.on ? Horde.pings : pings); }
     }
-    Camp.tick(dt, cam, you && ['play', 'count'].includes(G.state) ? you.eyeAt : null, campNoise); Storm.tick(dt); Paint.drift(dt, cam.position, cheap); Paint.move(dt);
+    Camp.tick(dt, cam, you && ['play', 'count'].includes(G.state) ? you.eyeAt : null, G.state === 'end' && !Mystery.on ? null : campNoise); Storm.tick(dt); Paint.drift(dt, cam.position, cheap); Paint.move(dt);
   }
   const campNoise = what => { const g = Camp.grill; Sound.play[what]?.(g.x, g.z); };
   function draw() {
-    const U = Look.U; U.time.value = G.time % 3600; if (World.night) Look.shine(cam.position, nightLights()); const d = Paint.dots.material.uniforms.tall; d.value = R.domElement.height / 2 / Math.tan(cam.fov * Math.PI / 360) * .5; Paint.drawBalls(); Here.cull(cam.position); R.info.reset(); R.clear(); R.render(S, cam); if (['play', 'count', 'over', 'pause', 'book'].includes(G.state) && you) { R.clearDepth(); R.render(Hands.scene, Hands.cam); }
+    const U = Look.U; U.time.value = G.time % 3600; if (World.night) Look.shine(cam.position, nightLights()); const d = Paint.dots.material.uniforms.tall; d.value = R.domElement.height / 2 / Math.tan(cam.fov * Math.PI / 360) * .5; Paint.drawBalls(); Here.cull(cam.position); R.info.reset(); R.clear(); R.render(S, cam); if (['play', 'count', 'over', 'pause', 'book'].includes(G.state) && you) { R.clearDepth(); R.render(Hands.scene, Hands.cam); if (Slobber.on) Slobber.draw(R, World.night); }
   }
   function frame(t) {
     requestAnimationFrame(frame); const ms = t - last; if (ms <= 0) return; last = t; if (G.manual || G.state === 'load') return; pace(ms); let dt = Math.min(ms / 1000, .05); if (slowFor > 0) { slowFor -= dt; if (slowFor <= 0) slow = 1; dt *= slow; }
