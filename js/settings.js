@@ -10,6 +10,25 @@ const SETTINGS = {
   hintCosts: 30,
   wrongCosts: 60,
 };
+const HORDE = {
+  holdOut: 120, health: 100, medKit: 40, safe: 1.0, hopper: 40, refill: 9, toyLasts: 7, toysMost: 3, strength: 3,
+  powerLasts: { speed: 12, strength: 12, ghost: 10, endless: 10 },
+  levels: {
+    easy:   { dogs: 5, bite: .7,  every: 3.4, boss: 55,  pits: 22 },
+    medium: { dogs: 7, bite: 1,   every: 2.6, boss: 80,  pits: 16 },
+    hard:   { dogs: 9, bite: 1.3, every: 1.9, boss: 110, pits: 11 },
+  },
+};
+const BREEDS = {
+  mop:       { kind: 2, name: 'Mop Dog',         tint: '#D5CFC2', hits: 1,  bite: 5,  speed: 5.3, share: 2 },
+  flyer:     { kind: 6, name: 'Flying Hound',    tint: '#F0A860', hits: 2,  bite: 6,  speed: 5.0, share: 1.5, flies: true },
+  mutt:      { kind: 0, name: 'Mutt',            tint: '#E3B27C', hits: 2,  bite: 6,  speed: 5.7, share: 2.5 },
+  hound:     { kind: 1, name: 'Bandana Hound',   tint: '#8FC4EA', hits: 3,  bite: 8,  speed: 5.5, share: 1.5 },
+  shepherd:  { kind: 3, name: 'Shepherd',        tint: '#E8C27A', hits: 4,  bite: 10, speed: 6.3, share: 1.5 },
+  dane:      { kind: 4, name: 'Great Dane',      tint: '#F4F1EA', hits: 6,  bite: 14, speed: 6.0, share: 1, only: 2 },
+  chihuahua: { kind: 5, name: 'Super Chihuahua', tint: '#FF7A6B', hits: 10, bite: 12, speed: 6.8, share: 0, only: 1 },
+};
+const MARLEY = { kind: 7, name: 'Marley', tint: '#C9B79C', big: 6, charge: 22, bark: 9, stomp: 18 };
 const LEVELS = {
   easy:   { react: 1.25, hit: .08, see: 28, burst: [1, 3], rest: [1.4, 2.5], speed: .74, dodge: .10, hunt: .15, breath: 6, team: false },
   medium: { react: .70,  hit: .12, see: 38, burst: [2, 4], rest: [.8, 1.7],  speed: .88, dodge: .45, hunt: .35, breath: 4, team: true },

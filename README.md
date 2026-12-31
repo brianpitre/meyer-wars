@@ -6,11 +6,12 @@ A first-person paintball game for the browser. Pick one of three players. The ot
 
 It plays on a computer, a tablet or a phone, with a mouse and keyboard, a touch screen or a game controller. There is nothing to install.
 
-## Three games
+## Four games
 
 - **Jungle:** a stone temple, a waterfall cave, a treehouse and a crashed plane.
 - **Neighborhood:** brick houses, back yards and a lake.
 - **Side Quest:** somebody took Dad's steaks. Find the clues, talk to the neighbors and work out who did it. There's a new thief every time.
+- **Dog Horde:** the neighborhood's stray dogs are after you, and bigger dogs take more paintballs. Hold them off for two minutes with med kits, hidden power-ups and dog toys to throw, and watch out for potholes. Then meet the boss.
 
 Each one comes in Easy, Medium and Hard.
 

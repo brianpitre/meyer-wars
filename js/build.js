@@ -1,5 +1,5 @@
 const Touch = (() => {
-  const CELL = 2; let HALF, N, P, K, start, list, stamp, set, now = 0;
+  const CELL = 2; let HALF, N, P, K, start, list, stamp, set, now = 0, hole = null;
   const loose = [];
   const fresh = half => ({ half, P: new Grow(Float32Array, 1 << 18), K: new Grow(Uint8Array, 1 << 15) });
   function use(s) { set = s; HALF = s.half; N = HALF * 2 / CELL; ({ P, K, start, list, stamp } = s); }
@@ -37,7 +37,7 @@ const Touch = (() => {
           if (det > -1e-9 && det < 1e-9) continue;
           const f = 1 / det, qx = ox - ax, qy = oy - ay, qz = oz - az, u = f * (qx * hx + qy * hy + qz * hz); if (u < 0 || u > 1) continue;
           const rx = qy * e1z - qz * e1y, ry = qz * e1x - qx * e1z, rz = qx * e1y - qy * e1x, v = f * (dx * rx + dy * ry + dz * rz); if (v < 0 || u + v > 1) continue;
-          const t = f * (e2x * rx + e2y * ry + e2z * rz); if (t > 1e-4 && t < best) { best = t; tri = i; }
+          const t = f * (e2x * rx + e2y * ry + e2z * rz); if (t > 1e-4 && t < best && !(hole && hole(ox + dx * t, oy + dy * t, oz + dz * t))) { best = t; tri = i; }
         }
       }
       const out = Math.min(tx, tz); if (best <= out || out > far) break;
@@ -61,10 +61,10 @@ const Touch = (() => {
     for (const m of loose) if ((m.x - x) ** 2 + (m.y - y) ** 2 + (m.z - z) ** 2 < (m.r + r) ** 2) for (let i = 0; i < m.n; i++) if (reaches(m.p, i * 9, x, y, z, r)) fn(m.p, i * 9);
   }
   const reaches = (p, o, x, y, z, r) => !(Math.max(p[o + 1], p[o + 4], p[o + 7]) < y - r || Math.min(p[o + 1], p[o + 4], p[o + 7]) > y + r || Math.max(p[o], p[o + 3], p[o + 6]) < x - r || Math.min(p[o], p[o + 3], p[o + 6]) > x + r || Math.max(p[o + 2], p[o + 5], p[o + 8]) < z - r || Math.min(p[o + 2], p[o + 5], p[o + 8]) > z + r);
-  return { fresh, use, add, finish, ray, clear, near, loose, get count() { return K.n; } };
+  return { fresh, use, add, finish, ray, clear, near, loose, get count() { return K.n; }, set hole(f) { hole = f; } };
 })();
 const Walk = (() => {
-  const CELL = 4; let HALF, N, cells, all, ground = () => 0;
+  const CELL = 4; let HALF, N, cells, all, ground = () => 0, pit = null, wall = null;
   const fresh = half => ({ half, cells: Array.from({ length: (half * 2 / CELL) ** 2 }, () => []), all: [] });
   function use(s, land) { HALF = s.half; N = HALF * 2 / CELL; ({ cells, all } = s); ground = land; }
   const cell = v => clamp(Math.floor((v + HALF) / CELL), 0, N - 1);
@@ -76,7 +76,7 @@ const Walk = (() => {
   const topAt = (o, lz) => o.y1 === o.y2 ? o.y1 : lerp(o.y1, o.y2, clamp((lz + o.hd) / (o.hd * 2)));
   const lowAt = (o, lz) => o.under ? topAt(o, lz) - .22 : o.y0;
   function floor(x, z, reach, r = .22) {
-    let best = ground(x, z), on = null;
+    let best = ground(x, z), on = null; if (pit) { const h = pit(x, z); if (h !== null) best = h; }
     for (const o of cells[cell(z) * N + cell(x)]) {
       const dx = x - o.x, dz = z - o.z; let top;
       if (o.r !== undefined) { if (dx * dx + dz * dz > (o.r + r * .4) ** 2) continue; top = o.y1; }
@@ -87,7 +87,7 @@ const Walk = (() => {
     return best;
   }
   function floors(x, z) {
-    const out = [ground(x, z)];
+    const out = [pit ? pit(x, z) ?? ground(x, z) : ground(x, z)];
     for (const o of cells[cell(z) * N + cell(x)]) { const dx = x - o.x, dz = z - o.z; if (o.r !== undefined) { if (dx * dx + dz * dz < o.r * o.r) out.push(o.y1); } else { const lx = dx * o.c - dz * o.s, lz = dx * o.s + dz * o.c; if (Math.abs(lx) < o.hw && Math.abs(lz) < o.hd) out.push(topAt(o, lz)); } }
     return out.filter(h => h >= out[0] - .01).sort((a, b) => a - b).filter((h, i, a) => !i || h - a[i - 1] > .12);
   }
@@ -112,6 +112,7 @@ const Walk = (() => {
       }
       if (!moved) break;
     }
+    if (wall && wall(b, r, step)) hit = true;
     return hit;
   }
   function ceiling(x, z, from, r = .25) {
@@ -119,7 +120,7 @@ const Walk = (() => {
     for (const o of cells[cell(z) * N + cell(x)]) { const dx = x - o.x, dz = z - o.z; let low; if (o.r !== undefined) { if (dx * dx + dz * dz > (o.r + r) ** 2) continue; low = o.y0; } else { const lx = dx * o.c - dz * o.s, lz = dx * o.s + dz * o.c; if (Math.abs(lx) > o.hw + r || Math.abs(lz) > o.hd + r) continue; low = lowAt(o, lz); } if (low > from && low < best) best = low; }
     return best;
   }
-  return { fresh, use, box, ramp, post, drop, floor, floors, push, ceiling, get all() { return all; }, ground: (x, z) => ground(x, z) };
+  return { fresh, use, box, ramp, post, drop, floor, floors, push, ceiling, get all() { return all; }, ground: (x, z) => ground(x, z), set pit(f) { pit = f; }, set wall(f) { wall = f; } };
 })();
 class Solids {
   constructor(tile = 21, skin = Paintbox) { this.tile = tile; this.bins = new Map(); this.skin = skin; }

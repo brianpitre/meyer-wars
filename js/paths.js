@@ -6,11 +6,11 @@ const Paths = (() => {
   function use(s) { ({ HALF, N, X, Y, Z, wet, first, links, linkTo, linkCost, linkHow, barred, count, home, G, from, how, stamp, done, heap, F } = s); }
   const col = v => clamp(Math.floor((v + HALF) / CELL), 0, N - 1), WALK = 0, DROP = 1, HOP = 2;
   const q = { x: 0, y: 0, z: 0 }, edge = { x: 0, z: 0 };
-  function march(ax, ay, az, bx, bz, r = R) {
+  function march(ax, ay, az, bx, bz, r = R, tall = TALL) {
     const d = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(d / .25)); let y = ay; march.bumped = false; march.low = ay;
     for (let k = 1; k <= n; k++) {
       const x = lerp(ax, bx, k / n), z = lerp(az, bz, k / n), h = Walk.floor(x, z, y + STEP, .2); if (h < y - .62) return null; y = h; if (y < march.low) march.low = y; edge.x = x; edge.z = z; Here.fence(edge); if (Math.abs(edge.x - x) > .02 || Math.abs(edge.z - z) > .02) return null;
-      q.x = x; q.y = y; q.z = z; if (Walk.push(q, r, TALL, STEP)) { march.bumped = true; if (Math.hypot(q.x - x, q.z - z) > .11) return null; }
+      q.x = x; q.y = y; q.z = z; if (Walk.push(q, r, tall, STEP)) { march.bumped = true; if (Math.hypot(q.x - x, q.z - z) > .11) return null; }
     }
     return y;
   }
@@ -114,7 +114,8 @@ class Route {
   arrived(r = .9) { const b = this.me.body, g = this.goal; return !this.path || this.step >= this.path.length || (g && Math.hypot(g.x - b.x, g.z - b.z) < r && Math.abs(g.y - b.y) < 1.2); }
   follow(speed) {
     const b = this.me.body, w = this.want, p = this.path; if (!p) return;
-    const wet = Here.WATER - .02, clear = (n, r, low = b.y) => { const y = Paths.march(b.x, b.y, b.z, n.x, n.z, r); return y !== null && Math.abs(y - n.y) < .3 && !(this.dry && (Paths.march.low < Math.min(wet, low - .04, n.y - .04) || Paths.ledge(b.x, b.y, b.z, n.x, n.z))); };
+    const wide = b.r > .45 ? b.r + .12 : 0;
+    const wet = Here.WATER - .02, clear = (n, r, low = b.y) => { const y = wide ? Paths.march(b.x, b.y, b.z, n.x, n.z, wide, Math.max(b.tall, 1.79)) : Paths.march(b.x, b.y, b.z, n.x, n.z, r); return y !== null && Math.abs(y - n.y) < .3 && !(this.dry && (Paths.march.low < Math.min(wet, low - .04, n.y - .04) || Paths.ledge(b.x, b.y, b.z, n.x, n.z))); };
     let exact = false;
     while (this.step < p.length) {
       const n = p[this.step], m = p[this.step + 1], d = Math.hypot(n.x - b.x, n.z - b.z); if (d > (n.how ? .35 : .5) || Math.abs(n.y - b.y) > .8) break;

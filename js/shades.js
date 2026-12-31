@@ -1,7 +1,7 @@
 const Shades = (() => {
   const MANY = 72, ROWS = 6, P = new Float32Array(MANY * ROWS * 2 * 3), Q = new Float32Array(MANY * ROWS * 2 * 4), D = new Float32Array(MANY * ROWS * 2 * 3); let mesh, geo;
   function build(scene) {
-    geo = new THREE.BufferGeometry(); const A = (n, a, k) => { const b = new THREE.BufferAttribute(a, k); b.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(n, b); }, I = []; A('position', P, 3); A('spot', Q, 4); A('look', D, 3);
+    if (mesh) return; geo = new THREE.BufferGeometry(); const A = (n, a, k) => { const b = new THREE.BufferAttribute(a, k); b.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(n, b); }, I = []; A('position', P, 3); A('spot', Q, 4); A('look', D, 3);
     for (let i = 0; i < MANY; i++) for (let r = 0; r < ROWS - 1; r++) { const k = (i * ROWS + r) * 2; I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } geo.setIndex(I); geo.setDrawRange(0, 0);
     mesh = new THREE.Mesh(geo, Look.make( `
       attribute vec4 spot; attribute vec3 look; varying vec3 vP; varying vec4 vS; varying vec3 vL;

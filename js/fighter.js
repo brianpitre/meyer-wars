@@ -7,7 +7,7 @@ class Body {
     let news = ''; const low = duck || (this.crouch > .3 && Walk.ceiling(this.x, this.z, this.y + 1.0, .2) < this.y + 1.74); this.crouch = damp(this.crouch, low ? 1 : 0, 12, dt); if (this.crouch < .01) this.crouch = 0;
     const deep = Here.WATER - this.y; this.wade = deep > .08 && Here.ground(this.x, this.z) < Here.WATER ? smooth(.08, .55, deep) : 0; speed *= lerp(1, .52, this.crouch) * lerp(1, .62, this.wade);
     const k = 1 - Math.exp(-(this.on ? 13 : 2.6) * dt); this.vx += (wx * speed - this.vx) * k; this.vz += (wz * speed - this.vz) * k;
-    if (jump && this.on && this.crouch < .5) { this.vy = 5.2 * lerp(1, .8, this.wade); this.on = false; news = 'jump'; }
+    if (jump && this.on && this.crouch < .5) { this.vy = 5.2 * lerp(1, .8, this.wade) * (this.spring || 1); this.on = false; news = 'jump'; }
     const ox = this.x, oz = this.z; this.x += this.vx * dt; this.z += this.vz * dt; this.bump = Walk.push(this, this.r, this.tall, this.on ? .45 : .22); Here.fence(this);
     const mx = this.x - ox, mz = this.z - oz; if (this.bump && dt > 0) { this.vx = lerp(this.vx, mx / dt, .5); this.vz = lerp(this.vz, mz / dt, .5); }
     const f = this.floor(this.on ? .45 : .12);
@@ -28,12 +28,13 @@ class Fighter {
   }
   fresh() {
     this.yaw = this.pitch = 0; this.hits = []; this.safe = 0; this.out = 0; this.gone = false; this.wait = 0; this.kick = 0; this.flinch = 0; this.aim = 1; this.mood = 'focus'; this.special = null; this.paint = 0; this.held = 'rookie'; this.shots = this.landed = this.lastLanded = 0; this.brain = null; this.stance = null; this.wear = 1; this.lastShot = 99; this.swapping = 0; this.fright = 0; this.jitter = 0;
+    this.hopper = null; this.endless = false; this.boost = 1; this.body.spring = 1;
     this.person.clean(); this.person.hold(this.guns.rookie); this.person.share.safe.value = 0; this.person.group.visible = true;
   }
   get id() { return this.held; }
   get stats() { return GUNS[this.held]; }
   get gun() { return this.guns[this.held] ||= Guns.make(this.held, this.guy.paint); }
-  get left() { return this.held === 'rookie' ? Infinity : this.paint; }
+  get left() { return this.endless ? Infinity : this.held === 'rookie' ? this.hopper ?? Infinity : this.paint; }
   take(id) { this.special = id; this.paint = GUNS[id].paint; this.draw(id); }
   draw(id) { if (id === this.held && this.person.gun === this.gun) return; this.held = id; this.person.hold(this.gun); this.wait = Math.max(this.wait, .32); this.swapping = 1; }
   swap() { if (this.held !== 'rookie') this.draw('rookie'); else if (this.special && this.paint > 0) this.draw(this.special); else return false; return true; }

@@ -24,16 +24,32 @@ const Neighborhood = (() => {
       void main() { vP = position; vN = normal; vWay = way; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`,
      `
       uniform mediump sampler2DArray mats; uniform sampler2D ground, campPic; uniform vec4 camp; uniform vec3 asphalt, lawn, turf, straw, litter, clay; varying vec3 vN; varying float vWay;
+      #ifdef ROAD
+        // the cracks around a pothole: seven that run out from the middle, and a broken ring around it
+        float pitCracks(float r, float an, float R, float s, float grow, float e) {
+          if (grow <= 0.) return 0.; float c = 0., reach = R * (.25 + 1.35 * grow);
+          for (int j = 0; j < 7; j++) { float f = float(j), aj = f * .8976 + s * 1.7 + .35 * sin(f * 2.4 + s), len = reach * (.72 + .28 * sin(f * 1.9 + s * 3.)), wob = .10 * sin(r * 2.9 + f * 1.7 + s) + .05 * sin(r * 7.3 + f + s * 2.), da = abs(mod(an - aj - wob + 3.14159, 6.28318) - 3.14159), dist = r * sin(min(da, 1.57)), w = .006 + .012 * max(0., 1. - r / len); c = max(c, (1. - smoothstep(w, w + e * 1.2, dist)) * step(r, len) * clamp(2.5 * w / e, 0., 1.)); }
+          float ring = abs(r - R * (1.17 + .06 * sin(an * 4. + s * 2.))), gate = smoothstep(.2, .6, sin(an * 3. + s * 5.) * .5 + .5) * smoothstep(.45, .7, grow); return max(c, (1. - smoothstep(.008, .008 + e * 1.2, ring)) * gate * clamp(.02 / e, 0., 1.));
+        }
+      #endif
       vec3 bump(vec3 n, vec2 slope, vec2 q, float deep) { vec3 px = dFdx(vP), py = dFdy(vP), r1 = cross(py, n), r2 = cross(n, px); float det = dot(px, r1); return normalize(abs(det) * n - sign(det) * (dot(slope, dFdx(q)) * r1 + dot(slope, dFdy(q)) * r2) * deep); }
       void main() {
         vec3 n = normalize(vN), v = normalize(cameraPosition - vP); vec2 q = vP.xz; vec4 g = texture2D(ground, q / land + .5); float far = distance(vP, cameraPosition), near = 1. - smoothstep(5., 18., far);
         vec2 cd = q - camp.xy, ck = vec2(dot(cd, vec2(camp.z, -camp.w)), dot(cd, camp.wz)); vec4 cp = max(abs(ck.x), abs(ck.y)) < 3.2 ? textureLod(campPic, ck / 6.4 + .5, 0.) : vec4(1., 0., 0., 1.); g.r *= cp.r;      // the campsite: shade under things, and dirt worn bare
         float big = soft(q * .10) * .6 + soft(q * .33) * .4, mid = soft(q * .85 + 4.) * .6 + soft(q * 2.2) * .4, e = max(.005, .5 * (length(dFdx(q)) + length(dFdy(q)))); vec2 E = vec2(e, 0.);
       #ifdef ROAD
+        float crack = 0., mend = 0., lip = 0., sag = 0.;
+        for (int i = 0; i < 4; i++) {
+          vec4 p = pits[i], h = pitHow[i]; if (p.z <= 0.) continue; vec2 o = q - p.xy; float r = length(o); if (r > p.z * 2.1) continue; float an = atan(o.x, o.y), R = p.z * pitEdge(an, h.x);
+          if (h.z > 0. && r < R * h.z) discard;
+          if (h.w > 0.) { mend = max(mend, h.w * (1. - smoothstep(R * 1.10 - e, R * 1.10 + e, r))); continue; }
+          crack = max(crack, pitCracks(r, an, R, h.x, h.y, e)); sag = max(sag, h.y * (1. - smoothstep(R * .4, R * 1.1, r))); lip = max(lip, h.z * (1. - smoothstep(R, R * 1.06, r)));
+        }
         vec4 a = texture(mats, vec3(q * .52, ASP)), b = texture(mats, vec3(q.yx * .31 + 3.1, ASP)); vec3 alb = lin(a.rgb) * asphalt * mix(1., lin(b.rgb).g * asphalt.g / .22, .45);
         float d = -vWay, track = exp(-pow((d - 1.05) / .36, 2.)) + exp(-pow((d - 2.45) / .36, 2.)), gutter = 1. - smoothstep(.02, .55, d + (mid - .5) * .5);
         alb *= mix(.86, 1.10, big) * mix(.95, 1.05, mid) * (1. + .07 * track) * mix(1., .66, gutter * .8);      // worn lighter where the tires go, darker where leaves and water collect
         alb = mix(alb, alb * vec3(.44, .46, .48), smoothstep(.42, .58, g.g)); alb *= 1. - g.b * .52; float ao = g.r * mix(.80, 1.05, a.a), gloss = .22 + g.b * .3;
+        alb *= 1. - .22 * sag; alb = mix(alb, vec3(.012, .011, .011), crack * .9); alb = mix(alb, alb * 1.5 + .012, lip * .6); alb = mix(alb, vec3(.021, .021, .023) * mix(.86, 1.10, mid), mend); gloss = mix(gloss, .32, mend);      // a pothole: the street sags and cracks, its broken edge shows lighter stone, and afterward there is a patch of new asphalt
         #ifndef CHEAP
           if (near > 0.) n = bump(n, vec2(texture(mats, vec3((q + E.xy) * .52, ASP)).a - a.a, texture(mats, vec3((q + E.yx) * .52, ASP)).a - a.a) / e, q, .014 * near);
         #endif
@@ -301,7 +317,7 @@ const Neighborhood = (() => {
     const bin = (id, x, back, black, a = 0) => { const T = of(id); Street.bin(on(id, x, toCurb(T, x) - back, a + r.in(-.15, .15)), black ? '#26272A' : '#1F5E9E'); }; bin(17, -6.75, .55); bin(18, -6.9, .5, true); bin(12, -6.8, .5); bin(5, 1.72, .55); bin(2, 3.02, .5, true); bin(7, 1.92, .5);
     Street.bin(on(10, -6.72, -2.3, -Math.PI / 2)); Street.bin(on(14, 6.75, -3.2, Math.PI / 2), '#26272A'); Street.bin(on(1, -6.72, -4.2, -Math.PI / 2)); Street.bin(on(11, 6.75, -2.6, Math.PI / 2));
     const curb = (name, f, side, off = 0) => { const p = Plan.along(name, f, Math.sign(side) * (WIDE + .34 + off)), c = Plan.along(name, f, 0); return put(p.x, p.z, Math.atan2(c.x - p.x, c.z - p.z)); }; Street.drain(curb('lake', 19.7, 1)); Street.drain(curb('bend', 147, 1)); Street.drain(curb('bend', 101, -1)); Street.drain(curb('bend', 45, 1)); Street.hydrant(curb('bend', 150.6, 1, 1.1)); Street.hydrant(curb('bend', 52, 1, 1.1)); Street.hydrant(curb('lake', 28.2, -1, 1.0));
-    for (const [n, f, s] of [['bend', 64, .4], ['bend', 122, -.5], ['lake', 7, -.4], ['inner', 6, .3], ['bend', 16, .5], ['gate', 22, -.4]]) { const p = Plan.along(n, f, s); Street.cover(put(p.x, p.z, p.yaw)); }
+    for (const [n, f, s] of [['bend', 64, .4], ['bend', 122, -.5], ['lake', 7, -.4], ['inner', 6, .3], ['bend', 16, .5], ['gate', 22, -.4]]) { const p = Plan.along(n, f, s); Street.cover(put(p.x, p.z, p.yaw)); COVERS.push([p.x, p.z]); }
     Street.stub(on(17, 5.9, 4.5)); Street.hatch(on(17, 2.4, 5.0, .1)); Street.hatch(on(13, 4.8, 4.8, .1)); Street.stub(on(7, 5.8, 3.6));
     Street.bike(on(7, 3.0, 4.7, .5)); Street.bike(on(13, 3.4, 4.4, 2.1), '#2466B0'); Street.bike(on(5, 3.2, 3.6, -.8), '#2C8C57'); Street.ball(on(6, 3.6, 4.2), .11, '#D8DAD6'); const fort = put(FORT[0], FORT[1], FORT[2]); Street.fort(fort); keep(FORT[0], FORT[1], 3.4); Street.trampoline(on(1, -4.6, -14.2)); Street.trampoline(on(15, 2.9, -14.6));
     for (const id of [4, 10, 14, 17]) Street.patio(on(id, .1, -12.75, .3)); for (const id of [2, 9, 13]) Street.picnic(on(id, .1, -12.7, id % 2 ? .1 : Math.PI / 2)); for (const id of [6, 12, 18]) for (const s of [-1, 1]) Street.chair(on(id, s * .7, -12.2, Math.PI + s * -.3), s > 0 ? '#3F6E7C' : '#D3CFC2');
@@ -344,7 +360,7 @@ const Neighborhood = (() => {
   }
   const wait = () => new Promise(r => setTimeout(r, 0));
   const SIGHTS = { dock: ['bench', 'fort', 'road', 'umbrella'], bench: ['dock', 'fort', 'road'], fort: ['dock', 'bench', 'road'], road: ['dock', 'bench', 'fort'], umbrella: ['dock', 'road'], truck: ['pickup'], pickup: ['truck'], boxes: [], garage: [], playset: [], lemonade: [], garden: [] };
-  const SPOTS = [], STARTS = [], STAGE = { x: 0, z: 0, yaw: 0 }, PLACES = {};
+  const SPOTS = [], STARTS = [], STAGE = { x: 0, z: 0, yaw: 0 }, PLACES = {}, COVERS = [];
   function gear() {
     for (const b of LOW) Walk.box(...b); SPOTS.length = STARTS.length = 0; const of = id => lots[id].S, H = of(20), spot = (name, [x, z], y = null) => SPOTS.push([name, x, y, z]), at = (id, x, z) => of(id).at(x, z), place = ([x, z, ry], y = 0) => new Site(solid, x, y, z, ry);
     spot('open garage', at(2, -4.05, -2.9), of(2).y + .05); spot('garage with the moving boxes', at(19, -4.05, -2.9), of(19).y + .05);
@@ -361,7 +377,7 @@ const Neighborhood = (() => {
   }
   async function build(step = () => {}) {
     const steps = [
-      () => { for (const l of [shade, clay, beds, patches, stains, keepOff, LOW, Street.NETS]) l.length = 0; curbs(); },
+      () => { for (const l of [shade, clay, beds, patches, stains, keepOff, LOW, Street.NETS, COVERS]) l.length = 0; curbs(); },
       () => { for (const l of LOTS) yard(l); },
       () => { things(); },
       () => { lakeside(); nets(); },
@@ -371,7 +387,7 @@ const Neighborhood = (() => {
       () => { build.land = terrain((x, z) => toRoad(x, z) - .5, (x, z, d) => base(x, z) - .03 * smooth(1.3, .62, d), false); build.road = terrain((x, z) => .03 - toRoad(x, z), (x, z, d) => base(x, z) + profile(Math.min(0, d)) + (d > 0 ? .004 : 0), true); build.pics = pictures(Look.make.cheap ? 1024 : 2048); },
       () => { gear(); Touch.finish(); },
       () => {
-        const g = new THREE.Group(); build.solids = solid.meshes(Look.solid()); build.leaves = leaf.meshes(Look.leaf(false, true)); build.low = low.meshes(Look.leaf(true, true)); g.add(build.land, build.road, build.net, ...build.solids, ...build.leaves, ...build.low); solid.clear(); leaf.clear(); low.clear();
+        const g = new THREE.Group(); build.solids = solid.meshes(Look.solid(true)); build.leaves = leaf.meshes(Look.leaf(false, true)); build.low = low.meshes(Look.leaf(true, true)); g.add(build.land, build.road, build.net, ...build.solids, ...build.leaves, ...build.low); solid.clear(); leaf.clear(); low.clear();
         build.lake = lake(); build.sky = new THREE.Mesh(new THREE.SphereGeometry(100, 24, 16), Look.heavens()); build.sky.frustumCulled = false; build.sky.renderOrder = -1; g.add(build.lake, build.sky); build.group = g;
       },
     ];
@@ -382,7 +398,7 @@ const Neighborhood = (() => {
   return {
     key: 'neighborhood', name: 'Neighborhood', growing: 'Building the neighborhood', label: 'A street of brick houses, seen through your paintball goggles',
     build, cull, ground, toWater: toLake, fence: Plan.fence, parts: build, WATER, LAMPS: [], HALF, REACH: 84, surfaces: () => Yards.surfaces(), leaves: size => Yards.leaves(size),
-    DAY: Yards.DAY, wooded, away, SPOTS, STARTS, STAGE, PLACES, SIGHTS,
+    DAY: Yards.DAY, wooded, away, SPOTS, STARTS, STAGE, PLACES, SIGHTS, COVERS,
     MIDDLE: [-8, 4],
     HEART: [2, 13.8], ROAM: 52,
     MIRROR: [-9, 3.4, 19],

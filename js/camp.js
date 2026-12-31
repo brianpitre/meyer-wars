@@ -152,12 +152,12 @@ const Camp = (() => {
     const steel = Look.toy({ rim: .10 }); for (const s of [1, -1]) arms.push(add(tongArm(s), steel));
     person = new People.Person(CAMPER); S.add(person.group); show(false);
   }
-  function show(v) { on = v; group.visible = person.group.visible = v; if (!v) { U.who.value[3].w = 0; Touch.loose.length = 0; for (const o of blocks) Walk.drop(o); blocks.length = 0; Paths.close(); U.camp.value.set(0, -999, 1, 0); } }
+  function show(v) { on = v; group.visible = person.group.visible = v; if (!v) { U.who.value[3].w = 0; for (let i = Touch.loose.length - 1; i >= 0; i--) if (Touch.loose[i].camp) Touch.loose.splice(i, 1); for (const o of blocks) Walk.drop(o); blocks.length = 0; Paths.close(); U.camp.value.set(0, -999, 1, 0); } }
   const out = (x, z) => { const c = Math.cos(turned), s = Math.sin(turned); return [x0 + x * c + z * s, z0 + z * c - x * s]; };
   function go(i, renderer) {
     show(false); here = i; [x0, z0, turned] = Here.SITES[i]; const c = Math.cos(turned), s = Math.sin(turned), solid = {}, g = (x, z) => Here.ground(...out(x, z)); yMan = g(MAN.x, MAN.z); yGrill = g(GRILL.x, GRILL.z); yBox = g(BOX.x, BOX.z);
     U.camp.value.set(x0, z0, c, s); U.campHigh.value = Here.ground(x0, z0); for (const h of heaps) h.lay(x0, z0, c, s, solid);
-    for (const [name, t] of Object.entries(solid)) { const p = Float32Array.from(t), b = new THREE.Box3().setFromArray(p), m = b.getCenter(V3()); Touch.loose.push({ x: m.x, y: m.y, z: m.z, r: b.getSize(V3()).length() / 2 + .01, p, n: p.length / 9, kind: Paintbox.LAYER[name === 'tent' || name === 'chair' ? 'cloth' : 'metal'] }); }
+    for (const [name, t] of Object.entries(solid)) { const p = Float32Array.from(t), b = new THREE.Box3().setFromArray(p), m = b.getCenter(V3()); Touch.loose.push({ camp: true, x: m.x, y: m.y, z: m.z, r: b.getSize(V3()).length() / 2 + .01, p, n: p.length / 9, kind: Paintbox.LAYER[name === 'tent' || name === 'chair' ? 'cloth' : 'metal'] }); }
     const block = (t, w, d) => { const [X, Q] = out(t.x, t.z), y = Here.ground(X, Q); blocks.push(Walk.box(X, Q, w, d, y - 1, y + 2.6, turned + (t.ry || 0))); }, post = (t, r) => { const [X, Q] = out(t.x, t.z), y = Here.ground(X, Q); blocks.push(Walk.post(X, Q, r, y - 1, y + 2.6)); };
     block(TENT, HW * 1.94, HD * 1.96); block(BOX, .54, .36); block(CHAIR, .54, .54); post(GRILL, .27); post(MAN, .25); Paths.close(x0, z0, 3.4);
     on = true; group.visible = person.group.visible = true; fresh(); for (let k = 0; k < 3; k++) act(.3, null, null); if (renderer) { for (const m of Here.parts.low) m.visible = true; Look.bakeSun(renderer, scene); }

@@ -10,6 +10,7 @@ const Look = (() => {
     who: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, -99, 0, 0)) },
     capA: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, -99, 0, .01)) }, capB: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, -98, 0, 0)) },
     push: { value: [0, 1, 2].map(() => new THREE.Vector4(0, -99, 0, 0)) },
+    pits: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) }, pitHow: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) },
     camp: { value: new THREE.Vector4(0, -999, 1, 0) }, campHigh: { value: 0 }, campPic: { value: null },
   };
   const LIB =  `
@@ -18,6 +19,7 @@ const Look = (() => {
     uniform highp sampler2DShadow sunMap; uniform mat4 sunMat;
     uniform sampler2D open; uniform samplerCube env;
     uniform vec4 who[4], capA[12], capB[12], lamps[6];
+    uniform vec4 pits[4], pitHow[4]; float pitEdge(float a, float s) { return 1. + .08 * sin(3. * a + s) + .05 * sin(5. * a + s * 2.3) + .03 * sin(8. * a + s * 4.1); }      // the ragged edge of a pothole: how far out it is in each direction
     varying vec3 vP;
     float h2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
@@ -137,12 +139,15 @@ const Look = (() => {
       }
       return w + o * amount;
     }`;
-  const solid = () => make( `
+  const solid = (pits = false) => make( `
     attribute vec4 tint, info; varying vec3 vP, vN; varying vec2 vUv; varying vec4 vTint; varying vec2 vMG; flat varying float vLayer;
     void main() { vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; vN = mat3(modelMatrix) * normal; vUv = uv; vTint = vec4(tint.rgb * tint.rgb * 2., tint.a); vLayer = info.x; vMG = info.yz / 255.; gl_Position = projectionMatrix * viewMatrix * w; }`,
    `
     uniform mediump sampler2DArray mats; varying vec3 vN; varying vec2 vUv; varying vec4 vTint; varying vec2 vMG; flat varying float vLayer;
     void main() {
+      #ifdef PITS
+        if (vN.y > .7) for (int i = 0; i < 4; i++) { vec4 p = pits[i]; float k = pitHow[i].z; if (k <= 0. || abs(vP.y - p.w) > .07) continue; vec2 o = vP.xz - p.xy; float r = length(o); if (r < p.z * 1.2 && r < p.z * pitEdge(atan(o.x, o.y), pitHow[i].x) * k) discard; }
+      #endif
       vec3 n = normalize(vN), v = normalize(cameraPosition - vP); vec4 t = texture(mats, vec3(vUv, vLayer));
       vec3 alb = lin(t.rgb) * vTint.rgb; float ao = vTint.a * mix(.62, 1.06, t.a);
       #ifndef CHEAP
@@ -154,7 +159,7 @@ const Look = (() => {
       if (m > .01) { vec2 q = vP.xz + vP.y * vec2(.7, .4); m *= smoothstep(.62 - vMG.x * .5, .80 - vMG.x * .42, soft(q * .75) * .6 + soft(q * 2.3 + 9.) * .4); }   // it grows in patches
       if (m > .01) { vec4 g = texture(mats, vec3(vP.xz * .55 + vP.y * .3, ${Paintbox.LAYER.moss}.)); m = smoothstep(.25, .62, m + (g.a - .5) * .5); alb = mix(alb, lin(g.rgb) * vec3(.95, .95, .8), m); }
       gl_FragColor = vec4(show(mist(lit(alb, n, v, ao, vMG.y * (1. - m), .02 + vMG.y * .22 * (1. - m)))), 1.);
-    }`);
+    }`, pits ? { defines: { PITS: 1 } } : {});
   const leaf = (low, calm = false) => make(SWAY +  `
     attribute vec4 tint; attribute vec2 sway; varying vec3 vP, vN; varying vec2 vUv; varying vec4 vTint; varying float vGlow;
     void main() {
@@ -239,6 +244,7 @@ const Look = (() => {
         vec2 dx = dFdx(vUv) * vec2(1024., 512.), dy = dFdy(vUv) * vec2(1024., 512.); a = mix(a, f, smoothstep(1.2, 4.5, .5 * log2(max(dot(dx, dx), dot(dy, dy))))) * vC.a;
       #endif
       if (a < .02) discard;
+      for (int i = 0; i < 4; i++) { vec4 p = pits[i]; float k = pitHow[i].z; if (k <= 0. || abs(vP.y - p.w) > .3 || vN.y < .7) continue; vec2 o = vP.xz - p.xy; float r = length(o); if (r < p.z * 1.2 && r < p.z * pitEdge(atan(o.x, o.y), pitHow[i].x) * k) discard; }      // paint on a piece of street that has fallen in is gone with it
       vec3 n = normalize(vN), v = normalize(cameraPosition - vP), px = dFdx(vP), py = dFdy(vP), r1 = cross(py, n), r2 = cross(n, px); float det = dot(px, r1), rise = 1. - pow(1. - clamp((f - .47) / .5, 0., 1.), 3.);
       n = normalize(abs(det) * n - sign(det) * (dFdx(rise) * r1 + dFdy(rise) * r2) * .035);
       #ifdef MARKS                                          // sauce shines less than paint does, or it turns blue under a blue sky
