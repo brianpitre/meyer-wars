@@ -20,7 +20,7 @@ const Controls = (() => {
   }
   function startKeys() {
     addEventListener('keydown', e => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat) on.pause?.(); return; } if (!live) { if (on.menu?.(e)) { use('keys'); e.preventDefault(); } return; } use('keys'); held.add(e.code); if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault(); if (e.repeat) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return; if (!live && on.type?.(e)) { use('keys'); e.preventDefault(); return; } if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat) on.pause?.(); return; } if (!live) { if (on.menu?.(e)) { use('keys'); e.preventDefault(); } return; } use('keys'); held.add(e.code); if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault(); if (e.repeat) return;
       if (e.code === 'Space') { if (duck) duck = false; else jump = true; } if (e.code === 'KeyC') duck = !duck; if (e.code === 'KeyQ') on.swap?.(); if (e.code === 'KeyE') on.use?.(); if (e.code === 'KeyR') on.spray?.(); if (e.code === 'KeyN' || e.code === 'Tab') on.notes?.(); if (e.code === 'KeyM') on.notes?.('map'); if (e.code === 'Digit1') on.swap?.('rookie'); if (e.code === 'Digit2') on.swap?.('special'); if (e.code === 'KeyF') fire = true;
     });
     addEventListener('keyup', e => { held.delete(e.code); if (e.code === 'KeyF') fire = false; }); addEventListener('blur', () => { held.clear(); fire = zoom = false; if (live && !locked && kind === 'keys') on.pause?.(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && live) on.pause?.(); });

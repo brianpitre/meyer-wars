@@ -97,7 +97,9 @@ const People = (() => {
       }
       return best;
     }
-    mark(i, hit, color, size = .085) { const m = new THREE.Matrix4().multiplyMatrices(this.bones[hit.bone].matrixWorld, INVERSE[hit.bone]).invert(), p = V3(hit.x, hit.y, hit.z).applyMatrix4(m); this.share.marks.value[i].set(p.x, p.y, p.z, size); this.share.markCol.value[i].set(...Mold.lin(color)); }
+    mark(i, hit, color, size = .085) { return this.markAt(i, this.spot(hit), color, size); }
+    spot(hit) { const m = new THREE.Matrix4().multiplyMatrices(this.bones[hit.bone].matrixWorld, INVERSE[hit.bone]).invert(), p = V3(hit.x, hit.y, hit.z).applyMatrix4(m); return [p.x, p.y, p.z]; }
+    markAt(i, p, color, size = .085) { this.share.marks.value[i].set(p[0], p[1], p[2], size); this.share.markCol.value[i].set(...Mold.lin(color)); return p; }
     clean() { for (const m of this.share.marks.value) m.set(0, 0, 0, 0); }
   }
   const arm = (guy, s) => Clothes.forearm(guy.look, guy.paint, s);

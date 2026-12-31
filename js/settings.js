@@ -9,6 +9,7 @@ const SETTINGS = {
   difficulty: 'medium',
   hintCosts: 30,
   wrongCosts: 60,
+  rooms: 'https://meyer-wars-rooms.meyer-wars.workers.dev',
 };
 const HORDE = {
   holdOut: 120, health: 100, medKit: 40, safe: 1.0, hopper: 40, refill: 9, toyLasts: 7, toysMost: 3, strength: 3,
