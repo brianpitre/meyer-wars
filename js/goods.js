@@ -11,8 +11,8 @@ const Goods = (() => {
     chicken:  { s: 1.2, glow: [1, .88, .4], hex: '#F6C945', toy: true, rest: .078, lay: Math.PI / 2, back: [9, 15] },
     spray:    { s: 1.5, glow: [.80, .56, 1], hex: '#C9A2FF', spray: true, back: [24, 36] },
   };
-  const TOYS = ['ball', 'bone', 'chicken'], POWERS = ['speed', 'strength', 'ghost', 'endless'];
-  let scene, shapes = null, looks, items = [], thrown = {}, lure = null, on = {}, built = false;
+  const TOYS = ['ball', 'bone', 'chicken'], POWERS = ['speed', 'strength', 'ghost', 'endless'], MORE = ['kit', 'ball', 'kit', 'bone', 'spray'], EXTRA = [0, 0, 2, 5];
+  let scene, shapes = null, looks, items = [], alone = [], more = [], thrown = {}, lures = [], on = {}, built = false;
   function make() {
     const W = '#F2EFE8', RED = '#D5322C', STEEL = '#B9BDC2', DARK = '#2E3033', side = { rz: Math.PI / 2 }, out = {};
     { const m = new Mold(); m.add(SHAPE.box(.30, .22, .12, .018), null, W, { gloss: .35 }); m.add(SHAPE.box(.304, .007, .124, .002), place(0, .075, 0), '#A4A7AA', { gloss: .3 });
@@ -59,9 +59,10 @@ const Goods = (() => {
   }
   function build(S) {
     if (built) return; built = true; scene = S; shapes = make(); looks = { toy: Look.toy({ rim: .22, glow: .22 }), ghost: Look.toy({ rim: .5, rimCol: [.7, .9, 1.2], glow: .75 }) };
-    for (let i = 0; i < 3; i++) items.push(new Item('kit')); for (const k of POWERS) items.push(new Item(k)); for (let i = 0; i < 4; i++) items.push(new Item(TOYS[i % 3])); items.push(new Item('spray'));
-    for (const k of TOYS) { const m = new THREE.Mesh(shapes[k], looks.toy); m.visible = false; m.scale.setScalar(KIND[k].s); scene.add(m); thrown[k] = m; }
+    for (let i = 0; i < 3; i++) items.push(new Item('kit')); for (const k of POWERS) items.push(new Item(k)); for (let i = 0; i < 4; i++) items.push(new Item(TOYS[i % 3])); items.push(new Item('spray')); alone = items;
+    for (const k of TOYS) thrown[k] = toy(k);
   }
+  function toy(k) { const m = new THREE.Mesh(shapes[k], looks.toy); m.visible = false; m.scale.setScalar(KIND[k].s); scene.add(m); return m; }
   const inCamp = (p, r = 5) => { if (!Camp.on) return false; const [cx, cz] = Camp.out(0, 0); return Math.hypot(p.x - cx, p.z - cz) < r; };
   const dry = p => p && p.y > Here.WATER + .12 && !Pits.at(p.x, p.z, 1.4) && !inCamp(p);
   const clear = (p, far) => items.every(i => i.gone || Math.hypot(i.x - p.x, i.z - p.z) > far) && Game.hidden.every(h => h.gone || Math.hypot(h.x - p.x, h.z - p.z) > 3);
@@ -73,18 +74,29 @@ const Goods = (() => {
     return [null, -1];
   }
   function lay(it, you, first = false) {
-    if (it.K.power || it.K.spray) { const [p, s] = hidden(you); if (p) it.put(p, s); else it.back = 3; }
-    else { const p = it.K.toy ? open(you, first ? 6 : 9, first ? 34 : 44, 7) : open(you, first ? 14 : 16, first ? 44 : 55, 16); if (p) { if (it.K.toy) { it.kind = pick(TOYS); it.K = KIND[it.kind]; it.mesh.geometry = shapes[it.kind]; it.mesh.scale.setScalar(it.K.s); it.m.uniforms.color.value.set(...it.K.glow); } it.put(p); } else it.back = 3; }
+    if (on.near) you = on.near(); if (it.K.power || it.K.spray) { const [p, s] = hidden(you); if (p) it.put(p, s); else it.back = 3; }
+    else { const p = it.K.toy ? open(you, first ? 6 : 9, first ? 34 : 44, 7) : open(you, first ? 14 : 16, first ? 44 : 55, 16); if (p) { if (it.K.toy) become(it, pick(TOYS)); it.put(p); } else it.back = 3; }
+    if (!it.gone) on.laid?.(items.indexOf(it), it);
   }
-  function begin(you, hooks) { end(); on = hooks; for (const it of items) lay(it, you, true); }
-  function end() { for (const it of items) it.hide(0); for (const k in thrown) thrown[k].visible = false; lure = null; on = {}; }
+  function become(it, kind) { it.kind = kind; it.K = KIND[kind]; it.mesh.geometry = shapes[kind]; it.mesh.scale.setScalar(it.K.s); it.m.uniforms.color.value.set(...it.K.glow); }
+  function begin(you, hooks, many = 1, told = null) {
+    end(); on = hooks; while (more.length < (EXTRA[many] || 0)) more.push(new Item(MORE[more.length])); items = many > 1 ? [...alone, ...more.slice(0, EXTRA[many])] : alone;
+    if (told) for (const t of told) here(...t); else for (const it of items) lay(it, you, true);
+  }
+  function end() { for (const it of [...alone, ...more]) it.hide(0); for (const k in thrown) thrown[k].visible = false; lures = []; on = {}; }
+  function here(i, kind, x, y, z, spot = -1) { const it = items[i]; if (!it) return; if (it.kind !== kind) become(it, kind); it.put({ x, y, z }, spot); }
+  const gone = i => items[i]?.hide();
+  const all = () => items.map((it, i) => it.gone ? null : [i, it.kind, it.x, it.y, it.z, it.spot]).filter(Boolean);
   const holds = spot => items.some(i => !i.gone && i.spot === spot);
   const D = V3();
-  function toss(you, kind) {
-    if (lure) poof(lure); const e = you.see(), n = you.look, b = you.body, m = thrown[kind]; lure = { kind, K: KIND[kind], mesh: m, x: e.x + n.x * .45, y: e.y + n.y * .45 - .12, z: e.z + n.z * .45, vx: n.x * 12.5 + b.vx * .6, vy: n.y * 12.5 + 3.4, vz: n.z * 12.5 + b.vz * .6, down: false, left: HORDE.toyLasts, reach: 17, bored: false, age: 0, spin: any(8, 13), turn: 0, yaw: you.yaw };
-    m.visible = true; Sound.play.squeak?.(); return lure;
+  function toss(you, kind) { drop(you); const e = you.see(), n = you.look, b = you.body, t = throwOut(you, kind, e.x + n.x * .45, e.y + n.y * .45 - .12, e.z + n.z * .45, n.x * 12.5 + b.vx * .6, n.y * 12.5 + 3.4, n.z * 12.5 + b.vz * .6, any(8, 13), you.yaw); Sound.play.squeak?.(); return t; }
+  const drop = by => { const t = lures.find(t => t.by === by); if (t) poof(t); };
+  function throwOut(by, kind, x, y, z, vx, vy, vz, spin, yaw) {
+    drop(by); const key = by === Game.you ? kind : kind + by.slot, m = thrown[key] ||= toy(kind), t = { by, kind, K: KIND[kind], mesh: m, x, y, z, vx, vy, vz, down: false, left: HORDE.toyLasts, reach: 17, bored: false, age: 0, spin, turn: 0, yaw };
+    m.visible = true; lures.push(t); return t;
   }
-  function poof(t) { for (let i = 0; i < 9; i++) Paint.speck(t.x, t.y + .05, t.z, any(-1, 1), any(.4, 1.6), any(-1, 1), [1.4, 1.3, .9], any(.08, .16), any(.4, .7), 0, { g: 0, d: 2, a: .5, bigger: 1.6 }); t.mesh.visible = false; if (lure === t) lure = null; }
+  function rest(by, x, y, z) { const t = lures.find(t => t.by === by); if (t) Object.assign(t, { x, y, z, vx: 0, vy: 0, vz: 0, down: true }); }
+  function poof(t) { for (let i = 0; i < 9; i++) Paint.speck(t.x, t.y + .05, t.z, any(-1, 1), any(.4, 1.6), any(-1, 1), [1.4, 1.3, .9], any(.08, .16), any(.4, .7), 0, { g: 0, d: 2, a: .5, bigger: 1.6 }); t.mesh.visible = false; lures = lures.filter(o => o !== t); }
   function fly(t, dt) {
     t.age += dt; const r = t.K.rest * t.K.s;
     if (!t.down) {
@@ -105,7 +117,7 @@ const Goods = (() => {
   function tick(dt, you, cam, time, play) {
     const b = you.body;
     for (const it of items) {
-      if (it.gone) { if (play && (it.back -= dt) < 0) lay(it, you); continue; }
+      if (it.gone) { if (play && !on.told && (it.back -= dt) < 0) lay(it, you); continue; }
       const K = it.K, d = Math.hypot(it.x - cam.position.x, it.z - cam.position.z), see = d < 62; it.mesh.visible = see; it.halo.visible = see && d < 48; it.born += dt; if (Pits.open.length && Pits.at(it.x, it.z)) it.y = Math.min(it.y, Walk.floor(it.x, it.z, it.y + .3, .2));
       if (see) {
         const grow = smooth(0, .35, it.born), up = K.toy ? K.rest * K.s : FLOAT + Math.sin(time * 1.8 + it.seed) * .06; it.mesh.scale.setScalar(K.s * grow); it.mesh.position.set(it.x, it.y + up, it.z);
@@ -113,10 +125,11 @@ const Goods = (() => {
         it.m.uniforms.at.value.set(it.x, it.y + up + (K.toy ? .12 : 0), it.z); it.m.uniforms.power.value = (K.toy ? .42 : .6) + .14 * Math.sin(time * 2.6 + it.seed); it.m.uniforms.size.value = K.toy ? .7 : 1.05;
         if (d < 28 && Math.random() < dt * (K.toy ? 6 : 12)) { const a = Math.random() * TAU, r = .15 + Math.random() * .35; Paint.speck(it.x + Math.cos(a) * r, it.y + up - .3 + Math.random() * .6, it.z + Math.sin(a) * r, 0, .3 + Math.random() * .3, 0, K.glow.map(v => v * 1.9), .03 + Math.random() * .035, 1.3, 0, { g: 0, d: .3, a: 1 }); }
       }
-      if (play && it.born > .3 && Math.hypot(it.x - b.x, it.z - b.z) < 1.15 && Math.abs(it.y - b.y) < 1.7 && on.take?.(it.kind, K)) it.hide();
+      if (play && it.born > .3 && Math.hypot(it.x - b.x, it.z - b.z) < 1.15 && Math.abs(it.y - b.y) < 1.7 && on.take?.(it.kind, K, it)) it.hide();
     }
-    if (lure) fly(lure, dt);
+    for (const t of [...lures]) fly(t, dt);
   }
   const pings = () => items.filter(i => !i.gone && !i.K.power && !i.K.spray).map(i => i.K.toy ? { x: i.x, z: i.z, t: 3, hex: i.K.hex } : { x: i.x, z: i.z, t: 3, hex: '#FFFFFF', mark: '+', ink: '#D5322C' });
-  return { build, begin, end, tick, toss, holds, pings, inCamp, KIND, TOYS, POWERS, get lure() { return lure; }, get items() { return items; }, get built() { return built; }, get shapes() { return shapes; } };
+  const near = (x, z) => lures.reduce((p, t) => !p || Math.hypot(t.x - x, t.z - z) < Math.hypot(p.x - x, p.z - z) ? t : p, null);
+  return { build, begin, end, tick, toss, throwOut, rest, here, gone, all, near, holds, pings, inCamp, KIND, TOYS, POWERS, get lure() { return lures[0] || null; }, get lures() { return lures; }, get items() { return items; }, get built() { return built; }, get shapes() { return shapes; } };
 })();

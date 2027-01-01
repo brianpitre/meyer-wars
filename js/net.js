@@ -1,11 +1,11 @@
 const Net = (() => {
-  const VERSION = 2, MOST = 2, RATE = 1 / 30, r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
+  const VERSION = 3, MOST = 2, RATE = 1 / 30, r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
   const N = { on: false, host: false, guest: false, peers: [], seat: -1, met: false, lead: false, ready: false, seen: [], ice: [{ urls: 'stun:stun.cloudflare.com:3478' }], sent: 0, heard: 0, lag: -1, note: '', tell() {} };
   const OLD = 'The screens have different versions of the game. Reload all of them and try again.', FULL = 'That game already has all its players.', LATE = 'That game has already started. Ask for a new code when it is over.', nap = ms => new Promise(r => setTimeout(r, ms));
   let since = 0, told = []; const peers = N.peers, met = () => peers.filter(p => p.met), sum = () => { N.met = met().length > 0; N.ready = N.met && met().every(p => p.ready); };
   const who = () => N.host ? [Game.picked, ...met().map(p => p.seat)] : told, mates = () => who().filter(i => i !== (N.host ? Game.picked : N.seat)), late = () => met().filter(p => !p.ready).map(p => p.seat);
   const F = i => Game.fighters[i], spare = () => [0, 1, 2].find(i => i !== Game.picked && !peers.some(p => p.seat === i)) ?? -1;
-  const versus = (key = Game.pill) => { const p = World.PLAY[key]; return !p.horde && !p.mystery; };
+  const shared = (key = Game.pill) => !World.PLAY[key].mystery, versus = (key = Game.pill) => shared(key) && !World.PLAY[key].horde;
   const send = (kind, d, sure = true, to) => { const text = JSON.stringify([kind, d]); for (const p of to ? [to] : peers) { N.sent++; p.link.send(text, sure); } }, pass = (kind, d, from, sure) => { for (const p of met()) if (p !== from) send(kind, d, sure, p); };
   const MATCH = ['count', 'play', 'over'];
   function got(text, p = peers[0]) { let m; try { m = JSON.parse(text); } catch { return; } const h = p && Array.isArray(m) && hear[m[0]]; if (h) { N.heard++; p.heardAt = performance.now(); h(m[1], p); } }
@@ -33,7 +33,7 @@ const Net = (() => {
   async function follow() {
     if (busy) return; busy = true;
     try { while (wanted && N.guest) { const d = wanted; wanted = null; N.lead = true; try { if (Game.state !== 'title') Game.toTitle(); if (Game.pill !== d.map) await Game.goTo(d.map); if (!N.guest) break; if (Game.rank !== d.level) Game.level = d.level; N.seat = d.you; if (Game.picked !== d.you) Game.choose(d.you, false); } finally { N.lead = false; }
-      if (!wanted) { N.ready = Game.pill === d.map && Game.rank === d.level && Game.state === 'title'; send('ok', { map: Game.pill, level: Game.rank, guy: Game.picked }); N.tell('ready'); } } }
+      if (!wanted) { N.ready = Game.pill === d.map && Game.rank === d.level && Game.state === 'title'; send('ok', { map: Game.pill, level: Game.rank, guy: Game.picked, cheap: !!Game.cheap }); N.tell('ready'); } } }
     finally { busy = false; }
   }
   const hear = {
@@ -42,17 +42,17 @@ const Net = (() => {
       const on = !['title', 'load', 'end'].includes(Game.state); if (!p.met && (on || met().length >= MOST)) return refuse(p, on ? 'late' : 'full'); if (on) return;
       if ([0, 1, 2].includes(d.guy) && d.guy !== Game.picked) { const other = peers.find(q => q !== p && q.seat === d.guy); if (!other) p.seat = d.guy; else if (p.seat >= 0 && Game.state === 'title') { other.seat = p.seat; p.seat = d.guy; } } if (p.seat < 0) p.seat = spare();
       const first = !p.met; p.met = true; p.said = ''; sum();
-      if (!versus()) Game.goTo(World.PLAY[Game.pill].map);
+      if (!shared()) Game.goTo(World.PLAY[Game.pill].map);
       lobby(p); N.tell(first ? 'in' : 'wait', p.seat);
     },
     set(d, p) { if (!N.guest) return; if (d.v !== VERSION) return close(OLD); const first = !N.met; N.met = p.met = true; N.ready = false; told = d.who; p.seat = d.who[0]; N.seat = d.you; wanted = d; N.tell(first ? 'in' : 'wait', p.seat); follow(); },
-    ok(d, p) { if (N.host) { p.ready = d.map === Game.pill && d.level === Game.rank && d.guy === p.seat && versus(); sum(); N.tell('ready'); } },
+    ok(d, p) { if (N.host) { p.ready = d.map === Game.pill && d.level === Game.rank && d.guy === p.seat && shared(); p.cheap = !!d.cheap; sum(); N.tell('ready'); } },
     no(why) { if (N.guest) close({ version: OLD, late: LATE }[why] || FULL); },
     bye(d, p) { lose(p); },
     left(i) { if (N.guest) { told = told.filter(j => j !== i); Game.netLeft(i); N.tell('left', i); } },
     go(d) { if (N.guest) { told = d.who; N.seen = []; Game.netBegin(d); } },
     p(d, p) {
-      const t = Game.time, mine = d[1].filter(a => N.guest || a[0] === p.seat); for (const a of mine) N.seen[a[0]] = { x: a[1], y: a[2], z: a[3], vx: a[4], vz: a[5], yaw: a[6], pitch: a[7], crouch: a[8], on: !!a[9], held: a[10], paint: a[11], at: t };
+      const t = Game.time, mine = d[1].filter(a => N.guest || a[0] === p.seat); for (const a of mine) N.seen[a[0]] = { x: a[1], y: a[2], z: a[3], vx: a[4], vz: a[5], yaw: a[6], pitch: a[7], crouch: a[8], on: !!a[9], held: a[10], paint: a[11], hp: a[12], how: a[13], at: t };
       if (N.guest) { if (Game.state === 'play') Game.clock = d[0]; } else if (mine.length && MATCH.includes(Game.state)) pass('p', [r2(Game.clock), mine], p, false);
     },
     s(d, p) { const f = F(d[0]); if (!f || !f.net || N.host && d[0] !== p.seat) return; Game.netShot(f, { x: d[1], y: d[2], z: d[3], vx: d[4], vy: d[5], vz: d[6], gun: d[7], first: !!d[8] }); if (N.host) pass('s', d, p); },
@@ -63,6 +63,9 @@ const Net = (() => {
     g(d) { if (!N.guest) return; const h = Game.hidden.find(h => h.id === d[0]); if (!h) return; if (d[2] >= 0) Game.take(F(d[2]), h, true); else Game.put(h, d[1] < 0 ? null : d[1]); },
     k(d, p) { if (!N.host) return; const h = Game.hidden.find(h => h.id === d[0]), f = F(p.seat); if (h && !h.gone && f && !f.out && Game.state === 'play' && Math.hypot(h.x - f.body.x, h.z - f.body.z) < 2.6) Game.take(f, h); },
     e(d) { if (N.guest) Game.netEnd(F(d[0]), F(d[1])); },
+    d(d) { if (N.guest) Crew.picture(d); },
+    v(d) { if (N.guest) Crew.news(d); },
+    w(d, p) { if (N.host) Horde.asked(F(p.seat), d); },
     q(d, p) { send('a', d, false, p); },
     a(d) { N.lag = Math.max(0, Math.round((performance.now() - d) / 2)); },
   };
@@ -70,7 +73,7 @@ const Net = (() => {
   function pulse() { const t = performance.now(); for (const p of [...peers]) { if (t - p.asked < 1000) continue; p.asked = t; send('q', Math.round(t), false, p); if (N.guest && !p.met) pick(Game.picked); if (!p.link.patient && t - p.heardAt > QUIET) lose(p); } return N.on; }
   function tick(dt) {
     if (!N.on || !pulse() || !MATCH.includes(Game.state) || (since += dt) < RATE) return; since = 0; const out = [];
-    for (const f of Game.fighters) if (!f.net && !f.gone) { const b = f.body; out.push([f.slot, r2(b.x), r2(b.y), r2(b.z), r2(b.vx), r2(b.vz), r3(f.yaw), r3(f.pitch), r2(b.crouch), b.on ? 1 : 0, f.held, Math.max(0, f.paint | 0)]); }
+    for (const f of Game.fighters) if (!f.net && !f.gone) { const b = f.body; out.push([f.slot, r2(b.x), r2(b.y), r2(b.z), r2(b.vx), r2(b.vz), r3(f.yaw), r3(f.pitch), r2(b.crouch), b.on ? 1 : 0, f.held, Math.max(0, f.paint | 0), ...(Crew.on ? Crew.about(f) : [])]); }
     send('p', [r2(Game.clock), out], false);
   }
   const say = {
@@ -84,6 +87,9 @@ const Net = (() => {
     put: h => send('g', [h.id, h.gone ? -1 : h.spot, -1]),
     want: h => send('k', [h.id]),
     over: (winner, by) => send('e', [winner.slot, by.slot]),
+    picture: d => send('d', d, false),
+    news: d => send('v', d),
+    wish: d => send('w', d),
   };
   function pipe(role) { const link = { out: [], patient: true, send(text) { link.out.push(text); }, got(text) { got(text, link.peer); } }; N.out = link.out; open(link, role); return link; }
   async function rtc(role) {
@@ -140,5 +146,5 @@ const Net = (() => {
     return { stop };
   }
   addEventListener('pagehide', e => { if (!e.persisted && N.on) send('bye', 0); });
-  return Object.defineProperties(Object.assign(N, say, { VERSION, open, close, lobby, pick, got, tick, pipe, rtc, invite, join, versus, where: slot => N.seen[slot] }), { who: { get: who }, mates: { get: mates }, late: { get: late } });
+  return Object.defineProperties(Object.assign(N, say, { VERSION, open, close, lobby, pick, got, tick, pipe, rtc, invite, join, shared, versus, where: slot => N.seen[slot] }), { who: { get: who }, mates: { get: mates }, late: { get: late }, cheap: { get: () => met().some(p => p.cheap) } });
 })();

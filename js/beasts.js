@@ -37,7 +37,9 @@ const Beasts = (() => {
       if (s.ground !== false) { let f = Walk.floor(wx, wz, s.y + most * S, .05); if (h && Math.hypot(wx - h.x, wz - h.z) < h.r * 1.25) f = Math.max(f, Here.ground(wx, wz)); g = clamp((f - s.y) / S, -most, most); }
       return this.feet[i] = damp(this.feet[i] || 0, g, 14, dt); }
     struck(o, d, far, fat) { return People.Person.prototype.struck.call(this, o, d, far, fat); }
-    mark(i, hit, color, size) { const a = this.made.at[hit.bone], p = V3(hit.x, hit.y, hit.z).applyMatrix4(new THREE.Matrix4().copy(this.bones[hit.bone].matrixWorld).invert()).add(a); this.share.marks.value[i].set(p.x, p.y, p.z, size / this.size); this.share.markCol.value[i].set(...Mold.lin(color)); }
+    spot(hit) { const p = V3(hit.x, hit.y, hit.z).applyMatrix4(new THREE.Matrix4().copy(this.bones[hit.bone].matrixWorld).invert()); return [hit.bone, p.x, p.y, p.z]; }
+    markAt(i, [bone, x, y, z], color, size) { const a = this.made.at[bone]; this.share.marks.value[i].set(x + a.x, y + a.y, z + a.z, size / this.size); this.share.markCol.value[i].set(...Mold.lin(color)); }
+    mark(i, hit, color, size) { this.markAt(i, this.spot(hit), color, size); }
     clean() { for (const m of this.share.marks.value) m.set(0, 0, 0, 0); }
     resize(S) { const k = S / this.size; this.size = S; for (const h of this.hits) h.r *= k; }
     winks(dt) { if ((this.blink -= dt) < 0) { this.blink = 1.5 + Math.random() * 4; this.lid = .13; } this.lid = Math.max(0, this.lid - dt); return this.lid > 0 ? .10 : 1; }

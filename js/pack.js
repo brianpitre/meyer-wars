@@ -1,20 +1,41 @@
 const Pack = (() => {
   const any = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)], far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), probe = { x: 0, y: 0, z: 0 };
-  let scene, kennel = {}, out = [], marley = null, on = {}, lv = HORDE.levels.medium, cast = 'dogs', BREED = BREEDS; const kennels = {}, bosses = {};
+  let scene, kennel = {}, out = [], marley = null, on = {}, lv = HORDE.levels.medium, cast = 'dogs', BREED = BREEDS, roster = [], tough = 1; const kennels = {}, bosses = {};
   const CASTS = { dogs: { breeds: BREEDS, body: (B, key) => new Beasts.Dog(B.kind), boss: () => new Boss(MARLEY, new Beasts.Dog(MARLEY.kind)) }, dinos: { breeds: DINOS, body: (B, key) => typeof Dinos === 'undefined' ? new Beasts.Dog(BREEDS[key].kind) : Dinos.make(B.kind), boss: () => typeof Dinos === 'undefined' || !Dinos.KINDS[GUS.kind] ? new Boss(GUS, new Beasts.Dog(MARLEY.kind)) : new Lizard(GUS, Dinos.make(GUS.kind)) } };
   const W = { you: null, toy: null, unseen: false, last: { x: 0, y: 0, z: 0 }, pit: null, cloud: null, safe: false };
+  let minds = [];
+  const LEAD = .15;
+  function know(team, play) {
+    minds = minds.filter(m => team.includes(m.f));
+    for (const f of team) {
+      let m = minds.find(m => m.f === f); if (!m) { minds.push(m = { f, you: f, last: { x: 0, y: 0, z: 0 } }); if (f.net) { m.you = Object.create(f); m.you.body = Object.create(f.body); } }
+      const b = f.body, unseen = !!(f.down || f.ghost); if (f.net) { const t = f.down ? 0 : LEAD + Math.min(.15, Math.max(0, Net.lag) / 500); m.you.body.x = b.x + b.vx * t; m.you.body.z = b.z + b.vz * t; }
+      m.pit = Pits.open.length ? Pits.under(b) : null; if (!unseen || !m.unseen) { m.last.x = b.x; m.last.y = b.y; m.last.z = b.z; } m.unseen = unseen; m.under = play ? Spray.over(b.x, b.z) : null; m.safe = !!m.under; m.open = !unseen && !m.safe;
+    }
+  }
+  const fair = () => { const a = minds.filter(m => m.open), b = a.length ? a : minds.filter(m => !m.f.down); return b.length ? b : minds; }, chased = m => out.filter(o => !o.beat && o.prey === m.f).length;
+  const nearest = (l, b) => l.reduce((p, q) => far(b, q.f.body) < far(b, p.f.body) ? q : p), fewest = l => l.map(m => [m, chased(m) + Math.random() * .9]).reduce((p, q) => q[1] < p[1] ? q : p)[0];
+  const BUSY = ['lunge', 'fly', 'climb', 'off', 'scared'], TRICKS = ['stalk', 'enter', 'wary', 'tired'];
+  function mind(a, dt = 0) {
+    let m = minds.find(m => m.f === a.prey); const l = fair();
+    if (a.boss) { if (a.state !== a.was && (a.state === 'stalk' || a.state === 'friend') || !m || !l.includes(m) && TRICKS.includes(a.state)) m = a.state === 'friend' || Math.random() < .5 ? nearest(l, a.body) : pick(l); a.was = a.state; }
+    else if (!m) m = fewest(l); else if ((a.mull -= dt) < 0 && !BUSY.includes(a.state)) { a.mull = any(.6, 1.2); const n = nearest(l, a.body), d = far(a.body, m.f.body); if (!l.includes(m)) m = Math.random() < .5 ? n : fewest(l); else if (n !== m && d > 7 && far(a.body, n.f.body) < d * .45) m = n; }
+    a.prey = m.f; W.you = m.you; W.unseen = m.unseen; W.last = m.last; W.pit = m.pit; W.safe = m.safe; W.cloud = m.under || Spray.nearest(a.body.x, a.body.z); W.toy = Goods.near(a.body.x, a.body.z);
+  }
+  const cry = (what, ...a) => { Sound.play[what]?.(...a); on.tell?.('cry', what, ...a); }, both = (what, ...a) => { HEARD[what](...a); on.tell?.(what, ...a); };
   const through = (a, t, c, R) => { const dx = t.x - a.x, dz = t.z - a.z, l = dx * dx + dz * dz, u = l > 1e-9 ? clamp(((c.x - a.x) * dx + (c.z - a.z) * dz) / l) : 0; return Math.hypot(a.x + dx * u - c.x, a.z + dz * u - c.z) < R; };
   function crowd(p) { const there = out.filter(d => d.state === 'pit' && d.hole === p); if (there.length > 2) there.sort((a, b) => a.left - b.left)[0].left = 0; }
   class Mutt extends Strays.Animal {
     constructor(key, c = 'dogs') {
       const B = CASTS[c].breeds[key], d = CASTS[c].body(B, key), S = d.size; super(d, B.name, B.tint, clamp(.22 * S, .16, .30), .72 * S, .46 * S);
-      this.key = key; this.breed = B; this.voice = B.voice || key; this.rasp = c === 'dinos' ? 1 : 0; this.S = S; this.deep = clamp(S ** -1.15, .6, 1.7); this.seed = Math.random() * 9; this.reach = .22 * S; this.state = 'off'; this.gone = true; this.took = 0;
+      this.key = key; this.breed = B; this.voice = B.voice || key; this.rasp = c === 'dinos' ? 1 : 0; this.S = S; this.deep = clamp(S ** -1.15, .6, 1.7); this.seed = Math.random() * 9; this.reach = .22 * S; this.state = 'off'; this.gone = true; this.took = 0; this.births = 0;
     }
     get name() { const n = this.need; return n > 0 && !this.beat ? `${this.called} · ${n} more` : this.called; } set name(v) { this.called = v; }
-    get need() { return Math.max(0, Math.ceil(this.breed.hits - this.took)); }
+    get takes() { return this.breed.hits * tough; }
+    get need() { return Math.max(0, Math.ceil(this.takes - this.took)); }
     way(p) { return Paths.find(this.body, p, null, true) || Paths.find(this.body, p); }
-    fresh(p, yaw) { this.put(p, yaw); this.took = 0; this.bit = 0; this.cool = any(0, .5); this.think = 0; this.straight = false; this.gone = false; this.flew = any(2, 6); this.woof = any(.4, 3); this.side = any(-1, 1); this.runs = 0; this.shy = 0; this.more = 0; this.yap = 0; this.quit = this.beat = false; this.then = 'come'; this.be('come'); }
-    leave() { if (this.gone || this.beat) return; this.beat = true; if (this.state === 'fly') this.quit = true; else if (this.state === 'pit' || this.state === 'climb') this.then = 'off'; else if (this.state !== 'off') this.shoo(); }
+    fresh(p, yaw) { this.put(p, yaw); this.births++; this.prey = null; this.mull = 1; this.took = 0; this.bit = 0; this.cool = any(0, .5); this.think = 0; this.straight = false; this.gone = false; this.flew = any(2, 6); this.woof = any(.4, 3); this.side = any(-1, 1); this.runs = 0; this.shy = 0; this.more = 0; this.yap = 0; this.quit = this.beat = false; this.then = 'come'; this.be('come'); }
+    leave() { if (this.gone || this.beat) return; if (minds.length) mind(this); this.beat = true; if (this.state === 'fly') this.quit = true; else if (this.state === 'pit' || this.state === 'climb') this.then = 'off'; else if (this.state !== 'off') this.shoo(); }
     chase(dt, x, y, z, speed, every = .35) {
       const b = this.body, d = Math.hypot(x - b.x, z - b.z);
       if ((this.think -= dt) < 0) { this.think = every + Math.random() * .2; this.straight = d < 2.2 || d < 12 && Paths.march(b.x, b.y, b.z, x, z) !== null; if (!this.straight && (!this.path || this.arrived(1) || Math.hypot(this.goal.x - x, this.goal.z - z) > 2.5) && !this.goTo({ x, y, z })) this.straight = true; }
@@ -43,7 +64,7 @@ const Pack = (() => {
       if (hunting && W.toy && far(b, W.toy) < W.toy.reach && !(W.cloud && far(W.toy, W.cloud) < W.cloud.r)) this.be('toy'); else if (hunting && s !== 'lost' && W.unseen) { this.be('lost', any(.5, 1.4)); this.spot = null; this.path = null; }
       switch (this.state) {
         case 'come': {
-          A.open = .3; if ((this.woof -= dt) < 0) { const V = Sound.VOICE[this.voice] || Sound.VOICE[this.key]; if (!(this.more > 0)) { this.more = Math.round(any(V.n[0] - .49, V.n[1] + .49)); this.sung = 0; } this.more--; this.woof = this.more > 0 ? V.gap * any(.9, 1.15) : any(4.5, 10.5) * (W.safe ? .55 : 1); if (d < 28) Sound.play.bark(b.x, b.z, this.voice, this.sung++); this.yap = V.mouth || clamp(V.long * .85, .1, .42); }
+          A.open = .3; if ((this.woof -= dt) < 0) { const V = Sound.VOICE[this.voice] || Sound.VOICE[this.key]; if (!(this.more > 0)) { this.more = Math.round(any(V.n[0] - .49, V.n[1] + .49)); this.sung = 0; } this.more--; this.woof = this.more > 0 ? V.gap * any(.9, 1.15) : any(4.5, 10.5) * (W.safe ? .55 : 1); if (d < 28) cry('bark', b.x, b.z, this.voice, this.sung++); this.yap = V.mouth || clamp(V.long * .85, .1, .42); }
           if ((this.yap -= dt) > 0) A.open = 1;
           if (W.safe) { const c = W.cloud, r = c.r + 1.1 + b.r, e = Math.atan2(b.x - c.x, b.z - c.z) + (this.side < 0 ? -.55 : .55); this.chase(dt, c.x + Math.sin(e) * r, c.y, c.z + Math.cos(e) * r, sp * (far(b, c) > r + 2 ? 1 : .5)); break; }
           if (W.cloud && through(b, y, W.cloud, W.cloud.r + b.r + .3)) { const c = W.cloud, r = c.r + 1.1 + b.r, at = Math.atan2(b.x - c.x, b.z - c.z), e = at + clamp(turn(at, Math.atan2(y.x - c.x, y.z - c.z)), -.6, .6); this.chase(dt, c.x + Math.sin(e) * r, c.y, c.z + Math.cos(e) * r, sp); break; }
@@ -53,11 +74,11 @@ const Pack = (() => {
           const k = smooth(2.2, 7, d), a = Math.atan2(-dx, -dz) + this.side * .7 * k, r = .9 * k; this.chase(dt, y.x + Math.sin(a) * r, y.y, y.z + Math.cos(a) * r, sp); break; }
         case 'lunge': {
           face = to; swift = 16; const u = this.since / .44; A.open = 1; A.perk = 1; A.air = u < 1 ? 1 : 0; this.hop = (.26 * S + this.jumpTo) * Math.sin(clamp(u) * Math.PI) ** .8; if (u < .75 && d > .5 + this.reach) this.head(y.x, y.z, sp * 1.35);
-          if (!this.bit && u > .4 && u < 1 && d < 1.05 + this.reach && Math.abs(y.y + .7 - (b.y + this.hop)) < 1.5) { this.bit = 1; on.bite(this); }
+          if (!this.bit && u > .4 && u < 1 && d < 1.05 + this.reach && Math.abs(y.y + .7 - (b.y + this.hop)) < 1.5) { this.bit = 1; if (!you.net) on.bite(this); }
           if (this.left < 0) { this.cool = any(1.1, 2.0); this.be('back', any(.9, 1.5)); this.backTo = to + Math.PI + (Math.random() < .5 ? 1 : -1) * any(.5, 1.3); } break; }
         case 'back': { const e = this.backTo; w.x = Math.sin(e); w.z = Math.cos(e); w.speed = sp * .75; A.wag = .6; if (this.left < 0 || d > 6.5 || this.stuck > .4) this.be('come'); break; }
         case 'scared': {
-          A.low = 1; A.perk = 0; if (this.woof > -9 && (this.woof -= dt) < 0) { this.woof = -99; if (d < 30) Sound.play.yip(b.x, b.z, this.deep * 1.1, this.rasp); }
+          A.low = 1; A.perk = 0; if (this.woof > -9 && (this.woof -= dt) < 0) { this.woof = -99; if (d < 30) cry('yip', b.x, b.z, this.deep * 1.1, this.rasp); }
           if (this.path && !this.arrived(1.2) && this.stuck < .8) this.follow(sp * 1.35); else if (!this.path && this.since < 1.6) { w.x = -dx / d; w.z = -dz / d; w.speed = sp * 1.35; } else face = to;
           if (this.left < 0) { this.be('come'); this.cool = any(.2, .9); } break; }
         case 'off': {
@@ -66,21 +87,21 @@ const Pack = (() => {
         case 'toy': {
           const t = W.toy; if (!t) { this.be('come'); this.cool = any(.2, 1); break; } const e = far(b, t), a = this.seed * 2.4, r = .7 + (this.seed % 1) * .5; A.wag = 1; A.perk = 1;
           if (e > r + .6 || !t.down) this.chase(dt, t.x + Math.sin(a) * r, t.y, t.z + Math.cos(a) * r, sp * 1.1, .25);
-          else { face = Math.atan2(t.x - b.x, t.z - b.z); const q = (this.since * 1.3 + this.seed) % 2.2; if (q < 1.2) A.bow = 1; else this.hop = .16 * S * Math.abs(Math.sin((q - 1.2) * Math.PI * 2)); if ((this.woof -= dt) < 0) { this.woof = any(.7, 2); Sound.play.yip(b.x, b.z, this.deep * .9, this.rasp); } } break; }
+          else { face = Math.atan2(t.x - b.x, t.z - b.z); const q = (this.since * 1.3 + this.seed) % 2.2; if (q < 1.2) A.bow = 1; else this.hop = .16 * S * Math.abs(Math.sin((q - 1.2) * Math.PI * 2)); if ((this.woof -= dt) < 0) { this.woof = any(.7, 2); cry('yip', b.x, b.z, this.deep * .9, this.rasp); } } break; }
         case 'lost': {
           A.sniff = b.speed < .4 ? 1 : 0; A.perk = 0; if (!W.unseen) { this.be('come'); this.cool = any(.2, .9); break; }
           if (this.left < 0 || !this.spot) { this.be('lost', any(1.6, 3.2)); const a = any(0, TAU), r = any(1, 5); this.spot = { x: W.last.x + Math.sin(a) * r, y: W.last.y, z: W.last.z + Math.cos(a) * r }; this.think = 0; }
           if (far(b, this.spot) > .8) this.chase(dt, this.spot.x, this.spot.y, this.spot.z, 2.0, .6); break; }
         case 'pit': {
           const p = this.hole, c = Math.hypot(b.x - p.x, b.z - p.z); face = to; A.perk = 1; if (c > p.r * .36) this.head(p.x, p.z, 1.7);
-          else { const q = (this.since * 1.5 + this.seed) % 1.9; if (q < .5) { this.hop = .40 * S * Math.sin(q / .5 * Math.PI); A.air = 1; if (this.breed.flies) A.fly = 1; } else if (q > 1.05 && q < 1.25) { A.open = 1; if (!this.yapped) { this.yapped = true; Sound.play.yip(b.x, b.z, this.deep, this.rasp); } } else this.yapped = false; A.look = { turn: clamp(turn(this.yaw, to), -.9, .9), nod: -.5 }; }
+          else { const q = (this.since * 1.5 + this.seed) % 1.9; if (q < .5) { this.hop = .40 * S * Math.sin(q / .5 * Math.PI); A.air = 1; if (this.breed.flies) A.fly = 1; } else if (q > 1.05 && q < 1.25) { A.open = 1; if (!this.yapped) { this.yapped = true; cry('yip', b.x, b.z, this.deep, this.rasp); } } else this.yapped = false; A.look = { turn: clamp(turn(this.yaw, to), -.9, .9), nod: -.5 }; }
           if (this.left < 0) { const k = W.cloud, away = k && far(p, k) < k.r + p.r ? { x: p.x + (p.x - k.x) * 4, z: p.z + (p.z - k.z) * 4 } : null, o = Pits.out(p, b, this.then === 'off' ? null : away || y); if (o) { this.from = { x: b.x, y: b.y, z: b.z }; this.to = o; this.be('climb', .6); } else this.left = .5; } break; }
         case 'climb': {
           free = true; const u = clamp(this.since / .6), f = this.from, t = this.to, e = smooth(0, 1, u); b.x = lerp(f.x, t.x, e); b.z = lerp(f.z, t.z, e); b.y = lerp(f.y, t.y, e); this.hop = .45 * Math.sin(u * Math.PI); A.air = 1; if (this.breed.flies) A.fly = 1; face = Math.atan2(t.x - f.x, t.z - f.z);
           if (u >= 1) { b.put(t.x, t.y, t.z); if (this.then === 'off') this.shoo(); else if (W.cloud && far(b, W.cloud) < W.cloud.r + b.r + .2) { this.shy = any(2, 3); this.bolt(W.cloud); } else { this.be('come'); this.cool = .6; } } break; }
         case 'fly': {
           free = true; const u = clamp(this.since / this.long), f = this.from, t = this.to; b.x = lerp(f.x, t.x, u); b.z = lerp(f.z, t.z, u); b.y = lerp(f.y, t.y, u); this.hop = this.high * Math.sin(u * Math.PI) ** .85; A.fly = u < .93 ? 1 : 0; A.air = 1; A.perk = 1; A.open = .5; face = Math.atan2(t.x - f.x, t.z - f.z);
-          if ((this.woof -= dt) < 0) { this.woof = .5; Sound.play.flap(b.x, b.z); }
+          if ((this.woof -= dt) < 0) { this.woof = .5; cry('flap', b.x, b.z); }
           if (u >= 1) { b.put(t.x, t.y, t.z); this.flew = any(5, 9); if (this.quit) this.shoo(); else if (this.shy > 0 && W.cloud) this.bolt(W.cloud); else { this.be('come'); this.cool = .15; } } break; }
       }
       if (free) { this.yaw = turn(0, this.yaw + clamp(turn(this.yaw, face) * (1 - Math.exp(-10 * dt)), -8 * dt, 8 * dt)); this.ahead = 0; this.spin = 0; this.stuck = 0; }
@@ -88,10 +109,11 @@ const Pack = (() => {
       if (!A.look && d < 12 && !A.sniff && !W.unseen && ['come', 'lunge', 'back', 'pit'].includes(this.state)) { const o = turn(this.yaw, to); if (Math.abs(o) < 1.6) A.look = { turn: clamp(o, -.95, .95), nod: -clamp(Math.atan2(1.5 - .66 * S, Math.max(.6, d)), -.2, .55) }; }
     }
     pose(dt) { const b = this.body, up = this.state === 'fly' || this.state === 'climb' || this.aloft; this.beast.pose({ x: b.x, y: b.y - b.lag + this.hop, z: b.z, yaw: this.yaw, speed: Math.abs(this.ahead) < .06 ? 0 : this.ahead, turning: this.spin, ...(up ? { ground: false } : {}), ...this.act }, dt); this.lift = b.y - b.lag + this.hop; }
-    painted(b, hit, d) {
-      this.mark(b, hit, d, .062 * clamp(this.S, .8, 1.3)); if (Game.state !== 'play' || this.state === 'off' || this.gone || this.beat) return; this.took += on.power(b); this.sore = .45;
-      if (this.took >= this.breed.hits) { Sound.play.yip(this.body.x, this.body.z, this.deep, this.rasp); on.shooed(this); this.leave(); }
-      else if (Math.random() < .5) Sound.play.yip(this.body.x, this.body.z, this.deep * 1.15, this.rasp);
+    painted(b, hit, d) { const size = .062 * clamp(this.S, .8, 1.3), s = this.mark(b, hit, d, size); if (!on.hit?.(this, b, s, size)) this.hurt(on.power(b), b.by); }
+    hurt(n, by) {
+      if (Game.state !== 'play' || this.state === 'off' || this.gone || this.beat) return; this.took += n; this.sore = .45;
+      if (this.took >= this.takes) { cry('yip', this.body.x, this.body.z, this.deep, this.rasp); on.shooed(this, by); this.leave(); }
+      else if (Math.random() < .5) cry('yip', this.body.x, this.body.z, this.deep * 1.15, this.rasp);
     }
   }
   function onRoad(x, z, keep = Here.ROADS.keep) { const RD = Here.ROADS; let best = null; for (const n in RD.STREETS) { const p = RD.nearest(n, x, z); if (!best || p.d < best.d) best = p; } const k = Math.min(best.d, keep) * best.side, X = best.x - best.tz * k, Z = best.z + best.tx * k; return { x: X, y: Here.ground(X, Z), z: Z, off: best.d }; }
@@ -114,19 +136,20 @@ const Pack = (() => {
     get up() { return this.k > this.spec.big * .95 && !['shrink', 'friend', 'kiss', 'done'].includes(this.state); }
     grow(S) { this.S = S; this.beast.resize(S); const k = S / this.small; this.body.r = clamp(.2 * k, .2, .7); this.body.high = Math.min(.45 * k, 2.2); this.mid = .29 * k; this.deep = lerp(1.35, .42, clamp((k - 1) / (this.spec.big - 1))); }
     way(p) { wide = this.k > 2; return Paths.find(this.body, p, roadCost); }
-    fresh(p, yaw, hp) { this.put(p, yaw); this.grow(this.small); this.hp = this.full = hp; this.gone = false; this.cool = 0; this.did = ''; this.howled = -99; this.think = 0; this.straight = false; this.aside = null; this.jam = null; this.woof = 0; this.shy = 0; this.keep = null; this.be('enter', 16); }
-    tell() { Sound.play.growl(this.body.x, this.body.z); }
-    roar() { Sound.play.roar(this.body.x, this.body.z); }
-    tread(k) { Sound.play.paw(this.body.x, this.body.z, k); }
-    bellow() { Sound.play.woof(this.body.x, this.body.z); }
-    slam() { Sound.play.quake(this.body.x, this.body.z); }
-    leap() { Sound.play.leap(this.body.x, this.body.z); }
-    smash(t) { Sound.play.crash(t.x, t.z); }
-    call() { Sound.play.howl(this.body.x, this.body.z); }
+    fresh(p, yaw, hp) { this.put(p, yaw); this.grow(this.small); this.hp = this.full = hp; this.gone = false; this.cool = 0; this.did = ''; this.howled = -99; this.think = 0; this.straight = false; this.aside = null; this.jam = null; this.woof = 0; this.shy = 0; this.keep = null; this.births = (this.births || 0) + 1; this.prey = null; this.be('enter', 16); }
+    tell() { cry('growl', this.body.x, this.body.z); }
+    roar() { cry('roar', this.body.x, this.body.z); }
+    tread(k) { cry('paw', this.body.x, this.body.z, k); }
+    bellow() { cry('woof', this.body.x, this.body.z); }
+    slam() { cry('quake', this.body.x, this.body.z); }
+    leap() { cry('leap', this.body.x, this.body.z); }
+    smash(t) { cry('crash', t.x, t.z); }
+    call() { cry('howl', this.body.x, this.body.z); }
     smooch(i) { Screen.slobber(i); Sound.play.lick(); }
     get joy() { return { side: -.85, near: .5, k: 1, spin: 0, encore: bounce(1.0, .95) }; }
     get proud() { return { side: -1.3, near: -.9, k: 3.2, encore: null }; }
     spook(c, sec) { if (this.gone || !this.up || ['pit', 'climb', 'pounce', 'vault', 'over', 'sneeze'].includes(this.state)) return false; this.path = null; this.aside = null; this.shy = sec; this.be('sneeze', 2.2); this.woof = 0; return true; }
+    ram(x, z, slack = 0) { const b = this.body, q = Game.you.body; if (this.got || Math.hypot(q.x - b.x, q.z - b.z) >= 1.0 + b.r + slack || Math.abs(q.y - b.y) >= 1.9) return; this.got = this.hitYou = true; on.got?.(); on.bite(this, this.spec.charge, { x, z }, false, 'kiss'); }
     hunt(dt, y, speed) {
       const b = this.body; if (W.cloud && this.k > 2 && y === W.you.body && far(b, W.cloud) < W.cloud.r + b.r + 2.4 && (W.safe || through(b, y, W.cloud, W.cloud.r + b.r))) return far(b, y);
       if (this.aside) { const a = this.aside; if (Game.clock > a.until || far(b, a) < .7) { this.aside = null; this.path = null; this.think = 0; this.stuck = 0; } else { this.head(a.x, a.z, speed); return far(b, this.aim || a); } }
@@ -154,34 +177,34 @@ const Pack = (() => {
     tick(dt) {
       const you = W.you, b = this.body, w = this.want, y = you.body, A = this.act = { wag: 0, perk: .6 }, dx = y.x - b.x, dz = y.z - b.z, d = Math.hypot(dx, dz) || .01, to = Math.atan2(dx, dz), K = this.k;
       w.x = w.z = w.speed = 0; w.jump = false; this.since += dt; this.left -= dt; this.sore = Math.max(0, this.sore - dt); this.hop = 0; let face = null, swift = 6, free = false; const s = this.state;
-      if (!['pit', 'climb', 'pounce', 'over', 'shrink', 'grow'].includes(s)) { const p = Pits.under(b); if (p && K > 2) { this.hole = p; this.path = null; this.heading = this.yaw; this.be('pit', 3.6); this.woof = .1; on.fell?.(this); } else if (p) { const o = Pits.out(p, b, y); if (o) { this.from = { x: b.x, y: b.y, z: b.z }; this.to = o; this.path = null; this.be('climb', .6); } } }
+      if (!['pit', 'climb', 'pounce', 'over', 'shrink', 'grow'].includes(s)) { const p = Pits.under(b); if (p && K > 2) { this.hole = p; this.path = null; this.heading = this.yaw; this.be('pit', 3.6); this.woof = .1; on.fell?.(this); } else if (p) { const o = Pits.out(p, b, y); if (o) { this.from = { x: b.x, y: b.y, z: b.z }; this.to = o; this.path = null; this.rest = this.left; this.be('climb', .6); } } }
       const mine = this.own?.(dt, you, y, b, A, d, to);
       if (mine) { face = mine.face ?? null; swift = mine.swift ?? 6; } else switch (this.state) {
         case 'enter': {
           A.wag = .9; A.pant = .4; this.hunt(dt, y, this.pace[0]); if (d < this.meet[0] && this.since > 1.2 && Touch.clear(this.middle(V3()), you.middle(V3())) || d < this.meet[1] || this.left < 0) { this.be('grow', 3.3); this.woof = 0; this.path = null; on.spotted?.(this); } break; }
         case 'grow': {
-          face = to; A.perk = 1; const u = this.since; for (const [i, at] of [.25, .62].entries()) { const k = u - at; if (k > 0 && k < .12) A.open = 1; if (this.woof === i && k > 0) { this.woof++; Sound.play.yip(b.x, b.z, 1.3, this.rasp); } }
-          if (u > 1.0) { const g = smooth(1.0, 2.9, u); this.grow(lerp(this.small, this.small * this.spec.big, g * g * (3 - 2 * g))); A.open = .7; A.look = { turn: 0, nod: -.5 * Math.sin(g * Math.PI) }; if (this.woof === 2) { this.woof++; Sound.play.rumble(b.x, b.z); on.growing?.(this); } }
+          face = to; A.perk = 1; const u = this.since; for (const [i, at] of [.25, .62].entries()) { const k = u - at; if (k > 0 && k < .12) A.open = 1; if (this.woof === i && k > 0) { this.woof++; cry('yip', b.x, b.z, 1.3, this.rasp); } }
+          if (u > 1.0) { const g = smooth(1.0, 2.9, u); this.grow(lerp(this.small, this.small * this.spec.big, g * g * (3 - 2 * g))); A.open = .7; A.look = { turn: 0, nod: -.5 * Math.sin(g * Math.PI) }; if (this.woof === 2) { this.woof++; cry('rumble', b.x, b.z); on.growing?.(this); } }
           if (this.left < 0) { this.grow(this.small * this.spec.big); on.grown?.(this); this.howled = Game.clock; this.be('stalk', 1.2); } break; }
         case 'stalk': { A.open = .25; A.pant = .3; this.hunt(dt, y, d > 15 ? this.pace[1] : this.pace[2]); if (this.left < 0) this.choose(y, d); break; }
         case 'wind': {
-          if (this.since < .7) face = to; A.bow = 1; A.wag = 1; A.perk = 1; if (this.left < 0) { this.dir = to; this.hitYou = false; this.be('charge', 2.3); this.roar(); } break; }
+          if (this.since < .7) face = to; A.bow = 1; A.wag = 1; A.perk = 1; if (this.left < 0) { this.dir = to; this.hitYou = this.got = false; this.be('charge', 2.3); this.roar(); } break; }
         case 'charge': {
           this.dir += clamp(turn(this.dir, to), -1.1 * dt, 1.1 * dt); w.x = Math.sin(this.dir); w.z = Math.cos(this.dir); w.speed = 10.5; face = this.dir; swift = 12; A.open = 1; A.perk = 0;
-          if (!this.hitYou && d < 1.0 + b.r && Math.abs(y.y - b.y) < 1.9) { this.hitYou = true; on.bite(this, this.spec.charge, { x: w.x, z: w.z }, false, 'kiss'); }
+          this.ram(w.x, w.z);
           if (this.left < 0 || dx * w.x + dz * w.z < -2.5 || this.stuck > .25 || b.bump && this.since > .35) this.be('tired', this.hitYou ? 1.7 : 2.7); break; }
         case 'sneeze': {
           face = to; A.perk = 0; const u = this.since, back = smooth(0, .95, u), out_ = smooth(.95, 1.10, u);
           A.open = u < .95 ? .2 + .7 * back : 1 - .8 * smooth(1.25, 1.6, u); A.look = { turn: u > 1.45 ? .5 * Math.sin((u - 1.45) * 17) * (1 - smooth(1.5, 2.15, u)) : 0, nod: lerp(-.7 * back, .55, out_) * (1 - smooth(1.3, 1.9, u)) };
           if (u > .95 && u < 1.5) { w.x = -dx / d; w.z = -dz / d; w.speed = 6 * (1 - smooth(1.0, 1.5, u)); }
-          if (this.woof === 0 && u > .95) { this.woof = 1; Sound.play.sneeze?.(b.x, b.z); on.sneezed?.(this); }
+          if (this.woof === 0 && u > .95) { this.woof = 1; cry('sneeze', b.x, b.z); on.sneezed?.(this); }
           if (this.left < 0) { const c = W.cloud || y, ex = b.x - c.x, ez = b.z - c.z, el = Math.hypot(ex, ez) || 1; this.keep = { x: c.x + ex / el * 22, y: b.y, z: c.z + ez / el * 22 }; this.think = 0; this.be('wary', this.shy); } break; }
         case 'wary': { A.low = 1; A.perk = 0; A.pant = .3; this.hunt(dt, this.keep, 5.5); if (this.left < 0) this.be('stalk', any(.6, 1.2)); break; }
         case 'tired': { if (this.since > .25) { A.sit = 1; A.pant = 1; A.wag = .4; } if (this.left < 0) this.be('stalk', any(.8, 1.8)); break; }
         case 'rear': {
           const u = this.since, UP = .95; face = to; A.perk = 1; A.wag = 1; A.rear = u < UP ? smooth(0, .3, u) : 0; if (u > .22 && u < UP) A.open = .7; if (u > .3 && u < UP) this.hop = .7 * K / this.spec.big * Math.sin((u - .3) / (UP - .3) * Math.PI); if (u > UP + .08 && u < UP + .5) A.low = 1 - smooth(UP + .22, UP + .5, u); if (u > UP + .3) A.bow = .6 * (1 - smooth(1.5, 2.05, u));
-          if (this.woof === 0 && u > .3) { this.woof = 1; if (K > 2) this.bellow(); else Sound.play.bark(b.x, b.z, this.deep, 0); }
-          if (this.woof === 1 && u > UP + .17) { this.woof = 2; wave(b.x, b.y, b.z, .62 * K / this.spec.big); this.slam(); on.landed?.(this); }
+          if (this.woof === 0 && u > .3) { this.woof = 1; if (K > 2) this.bellow(); else cry('bark', b.x, b.z, this.deep, 0); }
+          if (this.woof === 1 && u > UP + .17) { this.woof = 2; both('wave', b.x, b.y, b.z, .62 * K / this.spec.big); this.slam(); on.landed?.(this); }
           if (this.left < 0) this.be('stalk', any(1.2, 2.2)); break; }
         case 'crouch': { face = to; A.bow = .7; A.perk = 1; if (this.left < 0) { this.from = { x: b.x, y: b.y, z: b.z }; this.high = 3.4; this.long = .95; this.path = null; this.be('pounce'); this.leap(); } break; }
         case 'pounce': {
@@ -196,20 +219,20 @@ const Pack = (() => {
           if (this.left < 0) this.be('stalk', any(1, 2)); break; }
         case 'toy': { const t = W.toy; A.perk = 1; A.wag = .6; if (t) { face = Math.atan2(t.x - b.x, t.z - b.z); A.look = { turn: 0, nod: .3, tip: .35 * Math.sin(this.since * 3) }; } if (this.left < 0) this.be('stalk', .6); break; }
         case 'pit': {
-          const p = this.hole; face = this.heading ?? this.yaw; A.perk = 1; A.open = .5; A.look = { turn: .7 * Math.sin(this.since * 2.4), nod: -.2 }; if ((this.woof -= dt) < 0) { this.woof = any(.7, 1.3); Sound.play.yip(b.x, b.z, this.deep * 1.5, this.rasp); }
+          const p = this.hole; face = this.heading ?? this.yaw; A.perk = 1; A.open = .5; A.look = { turn: .7 * Math.sin(this.since * 2.4), nod: -.2 }; if ((this.woof -= dt) < 0) { this.woof = any(.7, 1.3); cry('yip', b.x, b.z, this.deep * 1.5, this.rasp); }
           if (this.left < 0) { const o = Pits.out(p, b, y, b.r + .5); if (o) { this.from = { x: b.x, y: b.y, z: b.z }; this.to = o; this.be('climb', .7); } else this.left = .5; } break; }
         case 'climb': {
           free = true; const u = clamp(this.since / .7), f = this.from, t = this.to, e = smooth(0, 1, u); b.x = lerp(f.x, t.x, e); b.z = lerp(f.z, t.z, e); b.y = lerp(f.y, t.y, e); this.hop = .9 * Math.sin(u * Math.PI); A.air = 1; face = Math.atan2(t.x - f.x, t.z - f.z);
-          if (u >= 1) { b.put(t.x, t.y, t.z); if (this.hp <= 0) { if (K > 2) { this.be('shrink', 2.2); this.woof = 0; } else this.be('friend', 9); } else if (K > 2) this.be('stalk', .8); else this.be('enter', 10); this.think = 0; } break; }
+          if (u >= 1) { b.put(t.x, t.y, t.z); if (this.hp <= 0) { if (K > 2) { this.be('shrink', 2.2); this.woof = 0; } else this.be('friend', this.rest); } else if (K > 2) this.be('stalk', .8); else this.be('enter', this.rest); this.think = 0; } break; }
         case 'shrink': {
-          face = to; A.low = 1; A.perk = 0; const g = smooth(.3, 1.9, this.since); this.grow(lerp(this.small * this.spec.big, this.small, g * g * (3 - 2 * g))); if (this.woof === 0 && this.since > .3) { this.woof = 1; Sound.play.yip(b.x, b.z, .8, this.rasp); }
+          face = to; A.low = 1; A.perk = 0; const g = smooth(.3, 1.9, this.since); this.grow(lerp(this.small * this.spec.big, this.small, g * g * (3 - 2 * g))); if (this.woof === 0 && this.since > .3) { this.woof = 1; cry('yip', b.x, b.z, .8, this.rasp); }
           if (this.left < 0) { this.grow(this.small); this.beast.clean(); this.marks = 0; this.be('friend', 9); this.think = 0; on.small?.(this); } break; }
         case 'friend': {
           A.wag = 1; A.perk = 1; A.pant = .5; if (d < 1.35 && Math.abs(y.y - b.y) < 1.2 || this.left < 0) { this.be('kiss', 1.45); this.licks = 0; break; }
           if ((this.think -= dt) < 0) { this.think = .3; this.straight = d < 2.5 || Paths.march(b.x, b.y, b.z, y.x, y.z) !== null; if (!this.straight && !this.goTo({ x: y.x, y: y.y, z: y.z })) this.straight = true; } if (this.straight) this.head(y.x, y.z, this.pace[0]); else this.follow(this.pace[0]); break; }
         case 'kiss': {
           face = to; swift = 14; const u = this.since; A.rear = u < 1.15 ? 1 : 0; A.lick = u > .26 && u < 1.12 ? 1 : 0; A.wag = 1; { const high = this.beast.snout.y - (this.lift ?? b.y), reach = clamp(y.y + you.body.eye - .10 - b.y - high, .06, .9); this.hop = u < 1.12 ? reach * Math.abs(Math.sin((u + .02) / .28 * Math.PI / 2)) ** .8 * smooth(0, .2, u) : 0; }
-          if (d > .86) this.head(y.x, y.z, clamp((d - .80) * 9, .6, 6)); for (const [i, at] of [.27, .83, 1.05].entries()) if (this.licks === i && u > at) { this.licks++; if (d < 1.8) this.smooch(i); }
+          if (d > .86) this.head(y.x, y.z, clamp((d - .80) * 9, .6, 6)); for (const [i, at] of [.27, .83, 1.05].entries()) if (this.licks === i && u > at) { this.licks++; if (d < 1.8 && !you.net) this.smooch(i); }
           if (this.left < 0) { this.be('done'); on.kissed?.(this); } break; }
         case 'done': { face = to; A.sit = 1; A.wag = 1; A.pant = .6; break; }
       }
@@ -220,9 +243,11 @@ const Pack = (() => {
     }
     pose(dt) { const b = this.body, up = this.state === 'pounce' || this.state === 'over' || this.state === 'climb' || this.aloft; this.beast.pose({ x: b.x, y: b.y - b.lag + this.hop, z: b.z, yaw: this.yaw, speed: Math.abs(this.ahead) < .06 ? 0 : this.ahead, turning: this.spin, ...(up ? { ground: false } : {}), ...this.act }, dt); this.lift = b.y - b.lag + this.hop; }
     painted(b, hit, d) {
-      this.mark(b, hit, d, .062 * clamp(this.S, .6, 2.6)); if (Game.state !== 'play' || this.hp <= 0) return; if (!this.up) { Sound.play.shield(hit.x, hit.z); return; }
-      this.hp = Math.max(0, this.hp - on.power(b)); this.sore = .3; on.bossHit?.(this); if (this.hp > 0) return;
-      Sound.play.yip(this.body.x, this.body.z, .7, this.rasp); on.beaten?.(this); this.woof = 0; still(); if (this.state === 'pit') return; if (this.state === 'pounce' || this.state === 'over' || this.state === 'climb') { this.hop = 0; this.body.put(this.to.x, this.to.y, this.to.z); } this.path = null; this.be('shrink', 2.2);
+      const size = .062 * clamp(this.S, .6, 2.6), s = this.mark(b, hit, d, size); if (!this.up && this.hp > 0 && Game.state === 'play') Sound.play.shield(hit.x, hit.z); if (!on.hit?.(this, b, s, size)) this.hurt(on.power(b));
+    }
+    hurt(n) {
+      if (Game.state !== 'play' || this.hp <= 0 || !this.up) return; this.hp = Math.max(0, this.hp - n); this.sore = .3; on.bossHit?.(this); if (this.hp > 0) return;
+      cry('yip', this.body.x, this.body.z, .7, this.rasp); on.beaten?.(this); this.woof = 0; still(); if (this.state === 'pit') return; if (this.state === 'pounce' || this.state === 'over' || this.state === 'climb') { this.hop = 0; this.body.put(this.to.x, this.to.y, this.to.z); } this.path = null; this.be('shrink', 2.2);
     }
   }
   class Lizard extends Boss {
@@ -231,13 +256,13 @@ const Pack = (() => {
       this.parts = [[-.80, .07], [-.56, .10], [-.30, .15], [0, .17], [.33, .17], [.62, .13], [.83, .11]];
     }
     grow(S) { super.grow(S); const k = this.k; this.body.r = clamp(.17 * k, .17, .7); this.body.high = Math.max(.14, .11 * k); this.mid = .066 * k; }
-    tell() { Sound.play.gurgle(this.body.x, this.body.z); }
-    call() { Sound.play.bark(this.body.x, this.body.z, this.spec.voice, 0); }
+    tell() { cry('gurgle', this.body.x, this.body.z); }
+    call() { cry('bark', this.body.x, this.body.z, this.spec.voice, 0); }
     smooch() { Sound.play.lick(); }
     roar() { this.call(); }
-    tread() { Sound.play.land(this.body.x, this.body.z, .5); }
-    leap() { Sound.play.jump(this.body.x, this.body.z); }
-    smash(t) { Sound.play.stomp(t.x, t.z); }
+    tread() { cry('land', this.body.x, this.body.z, .5); }
+    leap() { cry('jump', this.body.x, this.body.z); }
+    smash(t) { cry('stomp', t.x, t.z); }
     move(dt, face = null, swift = 8, jump = false) {
       if (this.k > 2) { const w = this.want; if (face === null && Math.hypot(w.x, w.z) * w.speed > .05) face = Math.atan2(w.x, w.z); if (face !== null) face = this.yaw + clamp(turn(this.yaw, face), -1.5 / swift, 1.5 / swift); }
       return super.move(dt, face, swift, jump);
@@ -248,7 +273,7 @@ const Pack = (() => {
       this.rimmed = rim; if (!rim) return super.pose(dt);
       this.beast.pose({ x: b.x, y, z: b.z, yaw: this.yaw, speed: Math.abs(this.ahead) < .06 ? 0 : this.ahead, turning: this.spin, hole: p, ...(s === 'climb' ? { ground: false } : {}), ...this.act }, dt); this.lift = y;
     }
-    get joy() { return { side: -1.5, near: -1.3, k: 1.7, spin: .75, encore: bounce(1.0, 1.0) }; }
+    get joy() { return { side: -1.5, near: -1.3, front: bounce(.55, .9), k: 1.7, spin: .75, encore: bounce(1.0, 1.0) }; }
     get proud() { return { side: -1.5, near: -1.2, k: 5.6, encore: a => { a.act = { rear: 1, wag: 1, perk: 1, pant: .6 }; } }; }
     own(dt, you, y, b, A, d, to) {
       if (this.up) A.proud = 1; if (this.state === 'pit') { const s = Math.sin(this.yaw) * this.S * .8, c = Math.cos(this.yaw) * this.S * .8, rise = Math.max(Here.ground(b.x + s, b.z + c), Here.ground(b.x - s, b.z - c)) - this.hole.y; A.low = smooth(0, .35, this.since) * clamp(1 - (rise - .1) / .9); A.wag = 1; }
@@ -257,15 +282,15 @@ const Pack = (() => {
           if (this.left < 0) { if (Math.abs(turn(this.yaw, to)) < .5 || this.left < -3) this.choose(y, d); return { face: to }; }
           if (d > .95 * this.S + 2.4) { this.hunt(dt, y, d > 15 ? this.pace[1] : this.pace[2]); return {}; } return { face: to }; }
         case 'wind': {
-          const u = this.since / (this.spec.wind || .95); A.puff = smooth(0, .8, u); A.perk = 1; A.open = .15 + .45 * smooth(.1, .9, u); brew(this, u); if (this.left < 0) { this.hitYou = false; this.spat = false; this.be('charge', 3); } return { face: to, swift: 9 }; }
+          const u = this.since / (this.spec.wind || .95); A.puff = smooth(0, .8, u); A.perk = 1; A.open = .15 + .45 * smooth(.1, .9, u); brew(this, u); if (this.left < 0) { this.hitYou = this.got = false; this.spat = false; this.be('charge', 3); } return { face: to, swift: 9 }; }
         case 'charge': {
           const u = this.since; A.puff = 1 - smooth(.02, .14, u); A.spit = smooth(0, .06, u) * (1 - smooth(.34, .7, u)); A.open = .35 * (1 - smooth(.5, 1, u)); A.perk = 1;
-          if (!this.spat) brew(this, 1); if (!this.spat && u > .07) { this.spat = true; this.pose(0); spit(ahead.set(0, -.012, .075).applyMatrix4(this.beast.mouth), you, this); Sound.play.spit(b.x, b.z); }
+          if (!this.spat) brew(this, 1); if (!this.spat && u > .07) { this.spat = true; this.pose(0); spit(ahead.set(0, -.012, .075).applyMatrix4(this.beast.mouth), you); cry('spit', b.x, b.z); }
           if (this.spat && !gob.on && u > .8 || this.left < 0) this.be('tired', this.hitYou ? 1.7 : 2.7); return { face: this.spat ? null : to, swift: 9 }; }
         case 'rear': {
           const u = this.since, UP = .95; A.perk = 1; A.rear = u < UP ? smooth(0, .34, u) : 0; A.glow = smooth(.05, .7, u) * (1 - smooth(UP + .45, UP + 1.1, u)); if (u > .22 && u < UP) A.open = .8; if (u > UP + .08 && u < UP + .5) A.low = 1 - smooth(UP + .22, UP + .5, u);
           if (this.woof === 0 && u > .3) { this.woof = 1; this.call(); }
-          if (this.woof === 1 && u > UP + .17) { this.woof = 2; flare(b.x, b.y, b.z); Sound.play.magic(b.x, b.z); on.landed?.(this); }
+          if (this.woof === 1 && u > UP + .17) { this.woof = 2; both('flare', b.x, b.y, b.z); cry('magic', b.x, b.z); on.landed?.(this); }
           if (this.left < 0) this.be('stalk', any(1.2, 2.2)); return { face: to }; }
         case 'howl': {
           const u = this.since; A.rear = .4 * smooth(.2, .5, u) * (1 - smooth(1.6, 2.0, u)); if (u > .4 && u < 1.9) { A.open = .8; A.look = { turn: 0, nod: -.35 }; } if (this.woof === 0 && u > .45) { this.woof = 1; this.call(); } if (this.woof === 1 && u > 1.5) { this.woof = 2; on.called?.(this); }
@@ -415,76 +440,122 @@ const Pack = (() => {
       void main() { vec3 n = normalize(vN), v = normalize(cameraPosition - vP); float rim = pow(1. - max(dot(n, v), 0.), 2.2); float top = n.y * .5 + .5, wet = pow(max(dot(n, normalize(v + vec3(.25, .9, .15))), 0.), 34.); vec3 c = lit(lin(vec3(.30, .86, .10)), n, v, 1., .75, 1.) + lin(vec3(.36, 1., .12)) * (.14 + .26 * top * top + .9 * rim) + vec3(.55, .8, .42) * .5 * wet; gl_FragColor = vec4(show(mist(c)), 1.); }`));
     m.visible = false; m.frustumCulled = false; scene.add(m); return m;
   }
-  function spit(from, you, who) {
-    const y = you.body, d = Math.hypot(y.x - from.x, y.z - from.z), T = clamp(d / 15, .55, 1.15), lead = .45, tx = y.x + (y.vx || 0) * T * lead, tz = y.z + (y.vz || 0) * T * lead, ty = Here.ground(tx, tz) + .9; if (!gob.m) return;
-    gob.p.copy(from); gob.v.set((tx - from.x) / T, (ty - from.y) / T + .5 * FALL * T, (tz - from.z) / T); gob.on = true; gob.brewing = false; gob.who = who; gob.drip = 0; gob.size = GOB * clamp(who.k / who.spec.big, .3, 1); gob.m.visible = true; gob.m.position.copy(from); gob.m.scale.setScalar(gob.size);
+  function spit(from, you) {
+    const y = you.body, d = Math.hypot(y.x - from.x, y.z - from.z), T = clamp(d / 15, .55, 1.15), lead = .45, tx = y.x + (y.vx || 0) * T * lead, tz = y.z + (y.vz || 0) * T * lead, ty = Here.ground(tx, tz) + .9; both('spit', from.x, from.y, from.z, (tx - from.x) / T, (ty - from.y) / T + .5 * FALL * T, (tz - from.z) / T);
+  }
+  function launch(x, y, z, vx, vy, vz) {
+    if (!gob.m) return; const from = gob.p.set(x, y, z), who = marley; gob.v.set(vx, vy, vz); gob.on = true; gob.brewing = false; gob.who = who; gob.drip = 0; gob.size = GOB * clamp(who.k / who.spec.big, .3, 1); gob.m.visible = true; gob.m.position.copy(from); gob.m.scale.setScalar(gob.size);
     for (let i = 0; i < 10; i++) Paint.speck(from.x, from.y, from.z, gob.v.x * any(.2, .6) + any(-1.5, 1.5), gob.v.y * any(.2, .6) + any(-.5, 1.5), gob.v.z * any(.2, .6) + any(-1.5, 1.5), SLIME, any(.03, .07), any(.3, .6), 1, { g: 9, d: 1 });
   }
   function brew(who, u) { if (!gob.m || gob.on) return; gob.size = GOB * clamp(who.k / who.spec.big, .3, 1); gob.brewing = true; gob.m.position.set(0, -.012, .075).applyMatrix4(who.beast.mouth); gob.m.quaternion.identity(); gob.m.scale.setScalar(gob.size * (.12 + .78 * smooth(0, 1, u))); if (Math.random() < .5) Paint.speck(gob.m.position.x + any(-.1, .1), gob.m.position.y - .1, gob.m.position.z + any(-.1, .1), any(-.3, .3), any(-.6, 0), any(-.3, .3), SLIME, any(.025, .05), any(.3, .6), 1, { g: 8, d: 1 }); }
   const ahead = V3();
   function fly(dt, you, play) {
-    if (!gob.on) { if (gob.m) { gob.m.visible = !!gob.brewing; gob.brewing = false; } return; } const p = gob.p, v = gob.v, y = you.body, n = Math.max(1, Math.ceil(dt / .012)), h = dt / n, R = gob.size;
+    if (!gob.on) { if (gob.m) { gob.m.visible = !!gob.brewing; gob.brewing = false; } return; } const p = gob.p, v = gob.v, n = Math.max(1, Math.ceil(dt / .012)), h = dt / n, R = gob.size;
     for (let i = 0; i < n; i++) {
       const sp = v.length() || 1, t = Touch.ray(p.x, p.y, p.z, v.x / sp, v.y / sp, v.z / sp, sp * h + R * .5); if (t) return splash(p.x + v.x / sp * t.t, p.y + v.y / sp * t.t, p.z + v.z / sp * t.t, t.nx, t.ny, t.nz, you, play, false);
       v.y -= FALL * h; p.addScaledVector(v, h);
-      if (play) { const cy = clamp(p.y, y.y + .2, y.y + (y.eye || 1.6) + .12); if (Math.hypot(p.x - y.x, p.y - cy, p.z - y.z) < .5 + R * .5) return splash(p.x, Math.max(p.y, Here.ground(p.x, p.z)), p.z, 0, 1, 0, you, play, true); }
+      if (play) for (const f of Crew.on ? Crew.team : [you]) { const y = f.body, cy = clamp(p.y, y.y + .2, y.y + (y.eye || 1.6) + .12); if (Math.hypot(p.x - y.x, p.y - cy, p.z - y.z) < .5 + R * .5) return splash(p.x, Math.max(p.y, Here.ground(p.x, p.z)), p.z, 0, 1, 0, you, play, true, f); }
       const g = Here.ground(p.x, p.z); if (p.y < g + R * .4) return splash(p.x, g, p.z, 0, 1, 0, you, play, false);
     }
     gob.m.position.copy(p); gob.m.lookAt(ahead.copy(p).add(v)); gob.m.scale.set(R, R, R * 1.3);
     gob.drip -= dt; while (gob.drip < 0) { gob.drip += .03; Paint.speck(p.x + any(-.5, .5) * R, p.y + any(-.5, .5) * R, p.z + any(-.5, .5) * R, v.x * .12, v.y * .12, v.z * .12, SLIME, any(.03, .065), any(.35, .7), 1, { g: 7, d: 1.5 }); }
   }
-  function splash(x, y, z, nx, ny, nz, you, play, direct) {
+  function splash(x, y, z, nx, ny, nz, you, play, direct, on_ = you) {
     gob.on = false; gob.m.visible = false; const s = gob.size / GOB, b = you.body, who = gob.who, flat = Math.hypot(gob.v.x, gob.v.z) || 1;
     if (!direct) { Paint.splat(x, y, z, nx, ny, nz, SLIME, .62 * s); if (ny > .7) for (let i = 0; i < 9; i++) { const a = any(0, TAU), q = any(.45, 1.25) * s, u = x + Math.cos(a) * q, w = z + Math.sin(a) * q; Paint.splat(u, Here.ground(u, w), w, 0, 1, 0, SLIME, any(.10, .26) * s); } }
     Paint.burst(x, y, z, nx, ny, nz, SLIME, direct ? 22 : 34, 5, .05 * s); Sound.play.glop(direct ? null : x, z);
-    if (play && who && (direct || Math.hypot(b.x - x, b.z - z) < 1.05 * s + .1 && Math.abs(b.y - y) < 1.3)) { who.hitYou = true; on.bite(who, who.spec.charge, { x: gob.v.x / flat, z: gob.v.z / flat }, false, 'kiss'); }
+    if (play && who && (direct && on_ === you || Math.hypot(b.x - x, b.z - z) < 1.05 * s + .1 && Math.abs(b.y - y) < 1.3)) { who.hitYou = true; on.got?.(); on.bite(who, who.spec.charge, { x: gob.v.x / flat, z: gob.v.z / flat }, false, 'kiss'); }
   }
+  const HEARD = { wave, flare, spit: launch, cry: (what, ...a) => Sound.play[what]?.(...a), dab: (id, life, spot, size, slot) => { const a = roster[id], f = Game.fighters[slot]; if (a && f && f !== Game.you && a.births === life) a.beast.markAt(a.marks++ % 3, spot, f.guy.paint, size); } };
+  const STATES = ['off', 'come', 'lunge', 'back', 'lost', 'toy', 'pit', 'climb', 'fly', 'scared', 'enter', 'grow', 'stalk', 'wind', 'charge', 'sneeze', 'wary', 'tired', 'rear', 'crouch', 'pounce', 'vault', 'over', 'howl', 'shrink', 'friend', 'kiss', 'done'], ACTS = ['wag', 'perk', 'open', 'air', 'low', 'bow', 'sniff', 'fly', 'pant', 'sit', 'rear', 'lick', 'proud', 'puff', 'spit', 'glow'], ALOFT = ['fly', 'climb', 'pounce', 'over'];
+  function row(a) {
+    const b = a.body, A = a.act, k = A.look, h = v => Math.round(v * 100); let s = ''; for (const n of ACTS) s += Math.round(clamp(A[n] || 0) * 35).toString(36);
+    return [a.id, a.births, h(b.x), h(b.y - b.lag), h(b.z), Math.round(a.yaw * 1000), h(a.hop), h(a.ahead), h(a.spin), STATES.indexOf(a.state), h(a.since), a.boss ? h(a.S) : a.need, a.prey ? a.prey.slot : -1, a.beat ? 1 : 0, s.replace(/0+$/, ''), ...(k ? [h(k.turn || 0), h(k.nod || 0), h(k.tip || 0)] : [])];
+  }
+  const SLACK = .25;
+  function mimic(a, P, Q, u, t, gap, at, dt, you, play) {
+    const b = a.body, h = (i, k = u) => lerp(P[i], Q[i], k) / 100, v = clamp(u), leap = Math.hypot(Q[2] - P[2], Q[4] - P[4]) > 300, k = leap ? Math.floor(v) : u;
+    b.x = h(2, k); b.y = h(3, leap ? k : v); b.z = h(4, k); b.lag = 0; b.on = true; b.vx = leap || !gap ? 0 : (Q[2] - P[2]) / 100 / gap; b.vz = leap || !gap ? 0 : (Q[4] - P[4]) / 100 / gap;
+    a.yaw = turn(0, (P[5] + turn(P[5] / 1000, Q[5] / 1000) * 1000 * v) / 1000); a.hop = h(6, v); a.ahead = h(7, v); a.spin = h(8, v);
+    const began = t + gap - Q[10] / 100, news = Q !== P && (Q[9] !== P[9] || Q[10] < P[10]), now = news && at >= began ? Q : P, was = a.state, from = a.since; a.state = STATES[now[9]]; a.since = news && now === Q ? at - began : P[10] / 100 + at - t; const fresh = a.state !== was || a.since < from - .1, R = news ? now : v > .5 ? Q : P;
+    a.prey = Game.fighters[R[12]] || null; a.beat = !!R[13]; const A = a.act = {}, s = R[14]; for (let i = 0; i < s.length; i++) A[ACTS[i]] = parseInt(s[i], 36) / 35; if (R.length > 15) A.look = { turn: R[15] / 100, nod: R[16] / 100, tip: R[17] / 100 };
+    const q = you.body, d = far(b, q), mine = a.prey === you;
+    if (!a.boss) {
+      a.took = a.takes - R[11]; if (fresh) a.bit = 0; const sp = b.speed; if (!a.hop && !ALOFT.includes(a.state) && sp > 2 && d < 14 && (b.pace = (b.pace || 0) + sp * dt) > lerp(1.35, 2, clamp(sp / 7))) { b.pace = 0; Sound.play.step(Here.FEET[Touch.ray(b.x, b.y + .3, b.z, 0, -1, 0, .7)?.kind] || 'dirt', b.x, b.z, .3); }
+      if (play && mine && a.state === 'lunge' && !a.bit && a.since > .176 && a.since < .44 && d < 1.05 + a.reach + SLACK && Math.abs(q.y + .7 - (b.y + a.hop)) < 1.5) { a.bit = 1; on.bite(a); }
+      return;
+    }
+    const S = h(11, v); if (Math.abs(S - a.S) > .004) a.grow(S); if (fresh) a.got = false;
+    if (a.state === 'pit' || a.state === 'climb') { a.hole = Pits.open.reduce((p, o) => !p || far(o, b) < far(p, b) ? o : p, null); a.to = { y: Here.ground(b.x, b.z) }; }
+    if (a.lobs) { if (a.state === 'wind') brew(a, a.since / (a.spec.wind || .95)); else if (a.state === 'charge' && a.since < .07) brew(a, 1); } else if (play && a.state === 'charge') a.ram(Math.sin(a.yaw), Math.cos(a.yaw), .15);
+    if (a.state !== 'kiss') a.licks = 0; else if (mine) for (const [i, at] of [.27, .83, 1.05].entries()) if (a.licks === i && a.since > at) { a.licks++; if (d < 1.8) a.smooch(i); }
+  }
+  function mirror(dt, you, play) {
+    const M = Crew.span(), here = new Set(); W.you = you; W.cloud = Spray.over(you.body.x, you.body.z); W.safe = play && !!W.cloud; if (!M) return;
+    for (const P of M.p.of.values()) {
+      const a = roster[P[0]]; if (!a) continue; here.add(a); let Q = M.q.of.get(P[0]); if (!Q || Q[1] !== P[1]) Q = P;
+      if (a.gone || a.births !== P[1]) { a.put({ x: P[2] / 100, y: P[3] / 100, z: P[4] / 100 }, P[5] / 1000); a.births = P[1]; a.gone = false; a.took = a.bit = a.licks = 0; a.got = false; a.state = ''; a.since = 0; if (a.boss) a.grow(P[11] / 100); else if (!out.includes(a)) out.push(a); }
+      mimic(a, P, Q, M.u, M.p.t, M.q.t - M.p.t, M.at, dt, you, play);
+    }
+    for (const a of [...out]) if (!here.has(a)) { a.gone = true; a.beast.group.visible = false; out.splice(out.indexOf(a), 1); }
+    if (marley && !marley.gone) { if (!here.has(marley)) { marley.gone = true; marley.beast.group.visible = false; } else { marley.hp = M.hp; marley.full = M.full; if (play && marley.k > 2) shove(marley, you.body); } }
+    roll(dt, you, play);
+  }
+  function claimed(id, life, n, spot, size, by) { const a = roster[id]; if (!a || a.gone || a.births !== life) return; a.beast.markAt(a.marks++ % 3, spot, by.guy.paint, size); on.tell?.('dab', id, life, spot, size, by.slot); a.hurt(n, by); }
   async function build(S, pause = async () => {}, step = () => {}, c = 'dogs') {
     scene = S; while (rings.length < 2) slot(); Strays.into(S); const BR = CASTS[c].breeds, most = Math.max(...Object.values(HORDE.levels).map(l => l.dogs)), keys = Object.keys(BR), want = Object.fromEntries(keys.map(k => [k, Math.min(BR[k].only || 9, Math.max(2, Math.ceil(most * BR[k].share / 10) + 1))])); let n = 0; const all = Object.values(want).reduce((a, b) => a + b, 0) + 1, K = {};
-    for (const k of keys) { K[k] = []; for (let i = 0; i < want[k]; i++) { K[k].push(new Mutt(k, c)); step(++n / all); if (!i) await pause(); } } kennels[c] = K; bosses[c] = CASTS[c].boss(); if (bosses[c].parts) { while (halos.length < 2) halo(); gob.m ||= gobLook(); } step(1); await pause(); if (!marley) { kennel = K; marley = bosses[c]; }
+    for (const k of keys) { K[k] = []; for (let i = 0; i < want[k]; i++) { K[k].push(new Mutt(k, c)); step(++n / all); if (!i) await pause(); } } kennels[c] = K; bosses[c] = CASTS[c].boss(); let id = 0; for (const a of [...keys.flatMap(k => K[k]), bosses[c]]) a.id = id++; if (bosses[c].parts) { while (halos.length < 2) halo(); gob.m ||= gobLook(); } step(1); await pause(); if (!marley) { kennel = K; marley = bosses[c]; }
   }
-  function begin(level, hooks, c = 'dogs') { end(); cast = c; kennel = kennels[c]; marley = bosses[c]; BREED = CASTS[c].breeds; lv = HORDE.levels[level] || HORDE.levels.medium; on = hooks; W.toy = null; W.unseen = false; snug.clear(); }
-  function end() { for (const k in kennel) for (const d of kennel[k]) { d.gone = true; d.state = 'off'; d.beast.group.visible = false; d.encore = null; d.aloft = false; } out = []; if (marley) { marley.gone = true; marley.state = 'off'; marley.beast.group.visible = false; marley.encore = null; marley.aloft = false; marley.grow(marley.small); } still(); W.toy = null; W.unseen = false; }
+  function begin(level, hooks, c = 'dogs', more = 1) { end(); tough = more; cast = c; kennel = kennels[c]; marley = bosses[c]; roster = [...Object.values(kennel).flat(), marley]; BREED = CASTS[c].breeds; lv = HORDE.levels[level] || HORDE.levels.medium; on = hooks; W.toy = null; W.unseen = false; snug.clear(); }
+  function toughen(more) { for (const a of list()) if (!a.boss) a.took *= more / tough; tough = more; }
+  function end() { minds = []; for (const k in kennel) for (const d of kennel[k]) { d.gone = true; d.state = 'off'; d.beast.group.visible = false; d.encore = null; d.aloft = false; } out = []; if (marley) { marley.gone = true; marley.state = 'off'; marley.beast.group.visible = false; marley.encore = null; marley.aloft = false; marley.grow(marley.small); } still(); W.toy = null; W.unseen = false; }
   function send(key, you, min = 19, max = 36) {
     if (!key) { const free = Object.keys(BREED).filter(k => BREED[k].share > 0 && kennel[k].some(d => d.gone) && out.filter(d => d.key === k).length < (BREED[k].only || 9)); let t = free.reduce((a, k) => a + BREED[k].share, 0) * Math.random(); key = free.find(k => (t -= BREED[k].share) < 0) || free[0]; }
-    const d = key && kennel[key].find(m => m.gone), p = d && place(you, min, max); if (!p) return null; d.fresh(p, Math.atan2(you.body.x - p.x, you.body.z - p.z)); out.push(d); return d;
+    if (minds.length) you = fewest(fair()).f; const d = key && kennel[key].find(m => m.gone), p = d && place(you, min, max); if (!p) return null; d.fresh(p, Math.atan2(you.body.x - p.x, you.body.z - p.z)); if (minds.length) d.prey = you; out.push(d); return d;
   }
   function place(you, min, max) {
-    const y = you.body, eye = V3(y.x, y.y + 1.5, y.z); let best = null, most = -1;
-    for (let k = 0; k < 14; k++) { const p = Paths.around(y, min, max), c = Spray.cloud; if (!p || Pits.at(p.x, p.z, 1) || Goods.inCamp(p) || c && Math.hypot(p.x - c.x, p.z - c.z) < c.r + 1.5) continue; const a = Math.abs(turn(you.yaw, Math.atan2(p.x - y.x, p.z - y.z))), hid = !Touch.clear(eye, V3(p.x, p.y + .5, p.z)), s = (hid ? 3 : 0) + a + Math.random(); if (s > most) { most = s; best = p; } }
+    const y = you.body, eye = V3(y.x, y.y + 1.5, y.z), rest = minds.filter(m => m.f !== you); let best = null, most = -1e9;
+    for (let k = 0; k < 14; k++) { const p = Paths.around(y, min, max); if (!p || Pits.at(p.x, p.z, 1) || Goods.inCamp(p) || Spray.near(p.x, p.z, 1.5)) continue; const a = Math.abs(turn(you.yaw, Math.atan2(p.x - y.x, p.z - y.z))), hid = !Touch.clear(eye, V3(p.x, p.y + .5, p.z)), s = (hid ? 3 : 0) + a + Math.random() - rest.filter(m => far(p, m.f.body) < 12 || far(p, m.f.body) < 40 && Crew.sees(m.f, p.x, p.y + .5, p.z)).length * 4; if (s > most) { most = s; best = p; } }
     return best;
   }
   function boss(you, hp) {
-    const y = you.body, F = marley.starts; let best = null, most = -1; for (let k = 0; k < 30; k++) { const RD = Here.ROADS, n = pick(Object.keys(RD.STREETS)), s = RD.STREETS[n], ends = Math.min(4, s.long * .3), p = RD.along(n, any(ends, s.long - ends), any(-1, 1) * Math.min(1, RD.WIDE - .4)), d = Math.hypot(p.x - y.x, p.z - y.z); if (d < F[0] || d > F[1] || Pits.at(p.x, p.z, 2)) continue; const i = Paths.near(p.x, Here.ground(p.x, p.z), p.z); if (i < 0) continue; const q = Paths.spot(i), sc = -Math.abs(d - F[2]) + Math.random() * 6; if (sc > most || !best) { most = sc; best = q; } }
+    const y = you.body, F = marley.starts; let best = null, most = -1; for (let k = 0; k < 30; k++) { const RD = Here.ROADS, n = pick(Object.keys(RD.STREETS)), s = RD.STREETS[n], ends = Math.min(4, s.long * .3), p = RD.along(n, any(ends, s.long - ends), any(-1, 1) * Math.min(1, RD.WIDE - .4)), d = Math.hypot(p.x - y.x, p.z - y.z); if (d < F[0] || d > F[1] || Pits.at(p.x, p.z, 2) || minds.some(m => far(p, m.f.body) < F[0] * .7)) continue; const i = Paths.near(p.x, Here.ground(p.x, p.z), p.z); if (i < 0) continue; const q = Paths.spot(i), sc = -Math.abs(d - F[2]) + Math.random() * 6; if (sc > most || !best) { most = sc; best = q; } }
     best ||= place(you, F[0], F[1] - 6) || { x: y.x + F[0] - 2, y: y.y, z: y.z }; marley.fresh(best, Math.atan2(y.x - best.x, y.z - best.z), hp); return marley;
   }
   const along = (a, q, gap, high) => { const s = Math.sin(a.yaw) * a.S, c = Math.cos(a.yaw) * a.S, p = a.body; if (Math.abs(p.y - q.y) > high) return; for (const [o, w] of a.parts) { const dx = q.x - p.x - s * o, dz = q.z - p.z - c * o, d = Math.hypot(dx, dz), r = w * a.S + gap; if (d < r) nudge(q, (d > .05 ? dx / d : Math.cos(a.yaw)) * (r - d), (d > .05 ? dz / d : -Math.sin(a.yaw)) * (r - d)); } };
+  function shove(a, q) { if (ALOFT.includes(a.state)) return; if (a.parts) return along(a, q, .36, 1.6); const p = a.body, dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz) || .01, r = p.r + .42; if (d < r && Math.abs(p.y - q.y) < 1.4) nudge(q, -dx / d * (r - d), -dz / d * (r - d)); }
   function apart(all, you) {
+    const team = !you ? [] : minds.length ? minds.map(m => m.f) : [you];
     for (const a of all) { const p = a.body; if (a.gone || ['fly', 'climb', 'pounce', 'over'].includes(a.state)) continue;
       if (a.parts && a.k > 2) { if (you) along(a, you.body, .36, 1.6); for (const o of all) if (o !== a && !o.gone && !['fly', 'climb', 'pounce', 'over'].includes(o.state)) along(a, o.body, o.body.r, 1.2); continue; }
-      if (you) { const q = you.body, dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz) || .01, r = p.r + (a.state === 'lunge' || a.state === 'kiss' ? .30 : .42); if (d < r && Math.abs(p.y - q.y) < 1.4) { if (a.boss && a.k > 2) nudge(q, -dx / d * (r - d), -dz / d * (r - d)); else nudge(p, dx / d * (r - d), dz / d * (r - d)); } }
+      for (const f of team) { const q = f.body, dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz) || .01, r = p.r + (a.state === 'lunge' || a.state === 'kiss' ? .30 : .42); if (d < r && Math.abs(p.y - q.y) < 1.4) { if (!(a.boss && a.k > 2)) nudge(p, dx / d * (r - d), dz / d * (r - d)); else if (!f.net) nudge(q, -dx / d * (r - d), -dz / d * (r - d)); } }
       if (a.boss && a.k > 2) continue; for (const o of all) { if (o === a || o.gone) continue; const q = o.body, dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz) || .01, r = (p.r + q.r) * 1.2; if (d > r || Math.abs(p.y - q.y) > 1) continue; const k = (r - d) / d * (o.boss && o.k > 2 ? 1 : .5); nudge(p, dx * k, dz * k); } }
   }
   const MAY = ['fly', 'climb', 'pounce', 'over', 'pit', 'scared', 'sneeze', 'enter', 'grow', 'shrink', 'friend', 'kiss', 'done'];
-  function keepOut(all, dt) { const c = W.cloud; if (!c) return; for (const a of all) { if (a.gone || MAY.includes(a.state)) continue; const p = a.body, dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz) || .01, need = c.r + p.r + .2 - d; if (need > 0 && Math.abs(p.y - c.y) < 3) { const k = (need < .6 ? need : Math.min(need, 3.5 * dt)) / d; nudge(p, dx * k, dz * k); } } }
+  function keepOut(all, dt) { for (const c of Spray.clouds) for (const a of all) { if (a.gone || MAY.includes(a.state)) continue; const p = a.body, dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz) || .01, need = c.r + p.r + .2 - d; if (need > 0 && Math.abs(p.y - c.y) < 3) { const k = (need < .6 ? need : Math.min(need, 3.5 * dt)) / d; nudge(p, dx * k, dz * k); } } }
   function spook(c, sec) { let n = 0; for (const d of out) if (d.spook(c, sec)) n++; if (marley && !marley.gone && marley.spook(c, sec)) n++; return n; }
   const sight = new THREE.Frustum(), ball = new THREE.Sphere(V3(), 1), M4 = new THREE.Matrix4();
-  function tick(dt, you, play, toy = null, unseen = false) {
-    W.you = you; W.toy = toy; W.pit = Pits.open.length ? Pits.under(you.body) : null; if (!unseen || !W.unseen) { const b = you.body; W.last.x = b.x; W.last.y = b.y; W.last.z = b.z; } W.unseen = unseen; W.cloud = Spray.cloud; W.safe = play && !!W.cloud && Spray.covers(you.body.x, you.body.z); const cam = Game.cam, all = list();
-    for (const a of all) { if (play || ['fly', 'climb', 'pounce', 'over'].includes(a.state) && !a.encore) a.tick(dt); else { a.want.x = a.want.z = a.want.speed = 0; a.hop = 0; a.move(dt, null); a.act = a.state === 'done' ? { sit: 1, wag: 1, pant: .6 } : { sit: 1, perk: 1 }; a.since += dt; a.aloft = false; a.encore?.(a); } }
-    apart(all, play ? you : null); if (play) keepOut(all, dt); for (let i = out.length - 1; i >= 0; i--) if (out[i].gone) { out[i].beast.group.visible = false; out.splice(i, 1); } roll(dt, you, play);
-    sight.setFromProjectionMatrix(M4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (const a of list()) { const b = a.body, d = a.away = Math.hypot(b.x - cam.position.x, b.z - cam.position.z); ball.center.set(b.x, b.y + a.mid + a.hop, b.z); ball.radius = 1.1 * Math.max(1, a.S * 1.2); const see = d < 95 && sight.intersectsSphere(ball); a.beast.group.visible = see; a.idle += dt; if (see || a.idle > .15 && d < 20) { a.pose(Math.min(a.idle, .1)); a.idle = 0; } }
+  function tick(dt, you, play, toy = null, unseen = false) { if (Crew.guest) mirror(dt, you, play); else run(dt, you, play, toy, unseen); draw(dt); }
+  function run(dt, you, play, toy, unseen) {
+    W.you = you; W.toy = toy; W.pit = Pits.open.length ? Pits.under(you.body) : null; if (!unseen || !W.unseen) { const b = you.body; W.last.x = b.x; W.last.y = b.y; W.last.z = b.z; } W.unseen = unseen; W.cloud = Spray.cloud; W.safe = play && !!W.cloud && Spray.covers(you.body.x, you.body.z); const all = list(), safe = W.safe; if (Crew.on) know(Crew.team, play);
+    for (const a of all) { if (play || ['fly', 'climb', 'pounce', 'over'].includes(a.state) && !a.encore) { if (minds.length) mind(a, dt); a.tick(dt); } else { a.want.x = a.want.z = a.want.speed = 0; a.hop = 0; a.move(dt, null); a.act = a.state === 'done' ? { sit: 1, wag: 1, pant: .6 } : { sit: 1, perk: 1 }; a.since += dt; a.aloft = false; a.encore?.(a); } }
+    W.you = you; W.safe = safe; apart(all, play ? you : null); if (play) keepOut(all, dt); for (let i = out.length - 1; i >= 0; i--) if (out[i].gone) { out[i].beast.group.visible = false; out.splice(i, 1); } roll(dt, you, play);
+  }
+  function draw(dt) {
+    const cam = Game.cam; sight.setFromProjectionMatrix(M4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (const a of list()) { const b = a.body, d = a.away = Math.hypot(b.x - cam.position.x, b.z - cam.position.z); ball.center.set(b.x, b.y + a.mid + a.hop, b.z); ball.radius = 1.1 * Math.max(1, a.S * 1.2); const see = d < 95 && sight.intersectsSphere(ball); a.beast.group.visible = see; a.idle += dt; if (see || a.idle > .15 && d < 20) { a.pose(Math.min(a.idle, .1)); a.idle = 0; } }
   }
   const list = () => marley && !marley.gone ? [...out, marley] : out;
   const bounce = (high, every, late = 0) => a => { const u = ((a.since + late) % every) / every, k = u < .6 ? Math.sin(u / .6 * Math.PI) : 0; a.hop = high * k; a.aloft = k > .03; a.act = a.aloft ? { air: 1, wag: 1, perk: 1, open: .6 } : { wag: 1, perk: 1, pant: .7, bow: .3 }; };
   const hover = high => a => { a.hop = high + .09 * Math.sin(a.since * 2.1); a.aloft = true; a.act = { fly: 1, air: 1, perk: 1, pant: .6, wag: 1 }; };
-  function stage(win, at, yaw, boss = false) {
-    const wide = innerWidth / innerHeight, half = Math.max(2.15, 2.44 / wide) * wide / 2, k = clamp((half - .35) / 1.25, .66, 1);
+  function stage(win, at, yaw, boss = false, many = 1, apart = 0) {
+    const wide = innerWidth / innerHeight, half = Math.max(2.15, 2.44 / wide) * wide / 2, team = many > 1, k = team ? 1 : clamp((half - .35) / 1.25, .66, 1), tall = wide < .8, left = many > 2 ? -apart / 2 - (tall ? 0 : .2) : 0, right = many > 2 ? apart / 2 + (tall ? 0 : .1) : 0;
     end(); const set = (a, side, near, encore = null, spin = 0) => { const [x, z] = at(side * k, near); a.put({ x, y: Here.ground(x, z), z }, yaw + spin); a.gone = false; a.be('done'); a.beast.group.visible = true; a.idle = 1; a.encore = encore; if (a !== marley) out.push(a); };
-    if (win) { const p = marley.joy; set(marley, p.side, p.near, p.encore, p.spin); if (p.k !== 1) marley.grow(marley.small * p.k); }
-    else if (boss) { const p = marley.proud; set(marley, p.side, p.near, p.encore); marley.grow(marley.small * p.k); }
+    if (win) { const p = marley.joy, f = team && tall && p.front; set(marley, !team ? p.side : many > 2 && p.near > 0 ? -apart / 2 : left, f ? 1.3 : p.near, f || p.encore, p.spin); if (p.k !== 1) marley.grow(marley.small * p.k); }
+    else if (boss) { const p = marley.proud; set(marley, team ? left : p.side, p.near, p.encore); marley.grow(marley.small * p.k * (many > 2 && tall ? 1.2 : 1)); }
+    else if (many > 2 || team && tall) { set(kennel.dane[0], left, .5); set(kennel.flyer[0], right, -.35, hover(1.1)); set(kennel.chihuahua[0], many > 2 ? right : apart + .42, .8, bounce(.7, .95, .3)); }
+    else if (team) { set(kennel.dane[0], -apart - .55, .2); set(kennel.flyer[0], apart + .65, .2, hover(1.0)); set(kennel.chihuahua[0], 0, .8, bounce(1.1, 1.05, .3)); }
     else { set(kennel.dane[0], -1.25, 0); set(kennel.flyer[0], 1.1, .2, hover(1.0)); set(kennel.chihuahua[0], -.45, .95, bounce(1.1, 1.05, .3)); }
   }
-  return { build, begin, end, send, boss, tick, apart, spook, onRoad, stage, has: c => !!bosses[c], get cast() { return cast; }, get built() { return !!bosses.dogs; }, get out() { return out; }, get marley() { return marley && !marley.gone ? marley : null; }, get list() { return list(); }, get rings() { return rings; }, get halos() { return halos; }, get gob() { return gob; }, get sight() { return { seen, deep, real: real.value, reach: REACH }; },
+  return { build, begin, end, toughen, send, boss, tick, apart, spook, onRoad, stage, still, claimed, heard: (what, a) => HEARD[what]?.(...a), id: i => roster[i], rows: () => list().map(row), has: c => !!bosses[c], get cast() { return cast; }, get built() { return !!bosses.dogs; }, get out() { return out; }, get marley() { return marley && !marley.gone ? marley : null; }, get list() { return list(); }, get rings() { return rings; }, get halos() { return halos; }, get gob() { return gob; }, get sight() { return { seen, deep, real: real.value, reach: REACH }; },
     get known() { return list().filter(a => a.beast.group.visible); }, get targets() { return list().filter(a => a.beast.group.visible && a.state !== 'off' && (a.boss ? a.up : !a.beat)); }, shades: () => Strays.shades(list()), W, Mutt, Boss };
 })();

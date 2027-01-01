@@ -78,9 +78,12 @@ const Pits = (() => {
     return best;
   }
   function crack(x, z, r = 1.5, warn = 2.4) {
-    if (!fits(x, z, r)) return null; const p = list.find(q => q.stage === 'off') || list.filter(q => q.stage === 'patch' && hidden(q)).sort((a, b) => b.t - a.t)[0]; if (!p) return null;
-    shut(p, 'crack'); Object.assign(p, { x, z, r, y: Here.ground(x, z), warn, said: 0, seed: any(0, 6.28) }); U.pits.value[p.i].set(x, z, r, p.y); U.pitHow.value[p.i].set(p.seed, 0, 0, 0); shape(p); Sound.play.crack?.(x, z); on.cracking?.(p); return p;
+    if (!fits(x, z, r)) return null; const p = list.find(q => q.stage === 'off') || list.filter(q => q.stage === 'patch' && hidden(q) && !on.seen?.(q)).sort((a, b) => b.t - a.t)[0]; if (!p) return null;
+    shut(p, 'crack'); Object.assign(p, { x, z, r, y: Here.ground(x, z), warn, said: 0, seed: any(0, 6.28) }); start(p); return p;
   }
+  function start(p) { U.pits.value[p.i].set(p.x, p.z, p.r, p.y); U.pitHow.value[p.i].set(p.seed, 0, 0, 0); shape(p); Sound.play.crack?.(p.x, p.z); on.cracking?.(p); }
+  function here(i, x, z, r, warn, seed) { const p = list[i]; if (!p) return; shut(p, 'crack'); Object.assign(p, { x, z, r, y: Here.ground(x, z), warn, said: 0, seed }); start(p); }
+  function patch(i) { if (list[i] && list[i].stage === 'open') shut(list[i], 'patch'); }
   const DUST = [.30, .26, .21], GRIT = [.05, .05, .05];
   function fall(p) {
     p.stage = 'open'; p.t = 0; p.mesh.visible = p.rubble.visible = true; Touch.loose.push(p.set); open = list.filter(o => o.stage === 'open'); Sound.play.cave?.(p.x, p.z);
@@ -99,9 +102,9 @@ const Pits = (() => {
         if (p.t >= p.warn) fall(p);
       } else if (p.stage === 'open') {
         how.z = Math.min(1, p.t / .26); how.y = 1;
-        if (p.t > stay && hidden(p) && !bodies.some(b => Math.hypot(b.x - p.x, b.z - p.z) < p.r * 1.3 + (b.r || .3))) { shut(p, 'patch'); on.patched?.(p); }
+        if (p.t > stay && hidden(p) && !on.seen?.(p) && !bodies.some(b => Math.hypot(b.x - p.x, b.z - p.z) < p.r * 1.3 + (b.r || .3))) { shut(p, 'patch'); on.patched?.(p); }
       }
     }
   }
-  return { build, begin, end, tick, crack, spot, fits, at, under, between, out, edge, DEEP, get list() { return list; }, get open() { return open; }, get built() { return built; } };
+  return { build, begin, end, tick, crack, here, patch, spot, fits, at, under, between, out, edge, DEEP, get list() { return list; }, get open() { return open; }, get built() { return built; } };
 })();

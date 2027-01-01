@@ -20,6 +20,7 @@ const HORDE = {
     medium: { dogs: 7, bite: 1,   every: 2.6, boss: 80,  pits: 16, piles: 10, stuck: 2.6 },
     hard:   { dogs: 9, bite: 1.3, every: 1.9, boss: 110, pits: 11, piles: 13, stuck: 3.2 },
   },
+  together: { more: [2, 4], sooner: [1.45, 1.9], tough: [2, 3], down: { easy: 10, medium: 16, hard: 24 }, help: 6, up: 50 },
 };
 const BREEDS = {
   mop:       { kind: 2, name: 'Mop Dog',         tint: '#D5CFC2', hits: 1,  bite: 5,  speed: 5.3, share: 2 },

@@ -53,15 +53,18 @@ const Poop = (() => {
   const apart = (p, far) => piles.every(q => q.stage === 'off' || Math.hypot(q.x - p.x, q.z - p.z) > far);
   const free = p => !Pits.at(p.x, p.z, 1.3) && !Goods.inCamp(p, 6) && (Here.COVERS || []).every(([cx, cz]) => Math.hypot(p.x - cx, p.z - cz) > 1) && Goods.items.every(i => i.gone || Math.hypot(i.x - p.x, i.z - p.z) > 2.6) && Game.hidden.every(h => h.gone || Math.hypot(h.x - p.x, h.z - p.z) > 2.6);
   function lay(pile, you, first) {
-    const b = you.body, eye = V3(b.x, b.y + 1.5, b.z);
+    if (on.near) you = on.near(); const b = you.body, eye = V3(b.x, b.y + 1.5, b.z);
     for (let k = 0; k < 24; k++) {
       const p = Paths.around(b, first ? 6 : 10, first ? 48 : 52); if (!p || !apart(p, 7) || !free(p) || Math.random() < .7 && Here.ROADS.toRoad(p.x, p.z) > 9) continue; const g = ground(p); if (!g) continue;
-      if (!first) { const d = Math.hypot(p.x - b.x, p.z - b.z), ahead = Math.abs(turn(you.yaw, Math.atan2(p.x - b.x, p.z - b.z))) < 1.25; if (d < 34 && ahead && Touch.clear(eye, V3(p.x, g.at.y + .25, p.z))) continue; }
-      pile.put(g.at, g.n, first ? 1 : 0); return true;
+      if (!first) { const d = Math.hypot(p.x - b.x, p.z - b.z), ahead = Math.abs(turn(you.yaw, Math.atan2(p.x - b.x, p.z - b.z))) < 1.25; if (d < 34 && ahead && Touch.clear(eye, V3(p.x, g.at.y + .25, p.z)) || on.seen?.(p.x, g.at.y + .25, p.z)) continue; }
+      pile.put(g.at, g.n, first ? 1 : 0); pile.n = g.n; on.laid?.(piles.indexOf(pile), pile); return true;
     }
     pile.back = 2.5; return false;
   }
-  function begin(you, hooks, count) { end(); on = hooks; want = Math.min(MOST, count); was = null; for (let i = 0; i < want; i++) lay(piles[i], you, true); }
+  function begin(you, hooks, count, told = null) { end(); on = hooks; want = Math.min(MOST, count); was = null; if (told) for (const t of told) here(...t); else for (let i = 0; i < want; i++) lay(piles[i], you, true); }
+  function here(i, x, y, z, nx, ny, nz, s, born = 0) { const p = piles[i]; if (!p) return; p.put({ x, y, z }, V3(nx, ny, nz).normalize(), born); p.s = s; }
+  const trod = i => { const p = piles[i]; if (p && p.stage === 'out') squish(p); }, left = i => done(piles[i]);
+  const all = () => piles.slice(0, want).map((p, i) => p.stage === 'out' ? [i, p.x, p.y, p.z, p.n.x, p.n.y, p.n.z, p.s, 1] : null).filter(Boolean);
   function end() { for (const p of piles) p.hide(0); on = {}; want = 0; was = null; }
   const BROWN = [.36, .22, .10];
   function splat(p) { for (let i = 0; i < 16; i++) { const a = any(0, TAU), v = any(.8, 2.6); Paint.speck(p.x + Math.cos(a) * .12, p.y + .06, p.z + Math.sin(a) * .12, Math.cos(a) * v, any(.6, 2.2), Math.sin(a) * v, BROWN, any(.03, .06), any(.5, .9), 1, { g: 9, d: .8, a: 1 }); } }
@@ -71,7 +74,7 @@ const Poop = (() => {
   function tick(dt, you, cam, time, play) {
     const b = you.body, from = was && Math.hypot(was.x - b.x, was.z - b.z) < 1.5 ? was : b;
     for (let i = 0; i < want; i++) {
-      const p = piles[i]; if (p.stage === 'off') { if (play && (p.back -= dt) < 0) lay(p, you, false); continue; }
+      const p = piles[i]; if (p.stage === 'off') { if (play && !on.told && (p.back -= dt) < 0) lay(p, you, false); continue; }
       if (Pits.open.length && Pits.at(p.x, p.z, .1)) { p.hide(any(8, 14)); continue; }
       p.age += dt; const flat = p.stage !== 'out', d = Math.hypot(p.x - cam.position.x, p.z - cam.position.z), see = d < 80; let k = smooth(0, .3, p.age); p.squash = damp(p.squash, flat ? 1 : 0, 26, dt);
       if (p.stage === 'gone') { p.left -= dt; k *= clamp(p.left / .4); if (p.left <= 0) { p.hide(any(9, 16)); continue; } }
@@ -87,5 +90,5 @@ const Poop = (() => {
     was = { x: b.x, z: b.z };
   }
   function putAt(i, x, z) { const y = Walk.floor(x, z, Here.ground(x, z) + .5, 0), g = ground({ x, y, z }); if (!g) return false; want = Math.max(want, i + 1); piles[i].put(g.at, g.n, 1); return true; }
-  return { build, begin, end, tick, done, squish, putAt, get piles() { return piles.slice(0, want); }, get built() { return built; } };
+  return { build, begin, end, tick, done, squish, putAt, here, trod, left, all, get piles() { return piles.slice(0, want); }, get built() { return built; } };
 })();

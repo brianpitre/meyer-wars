@@ -28,6 +28,7 @@ class Fighter {
   }
   fresh() {
     this.yaw = this.pitch = 0; this.hits = []; this.safe = 0; this.out = 0; this.gone = false; this.wait = 0; this.kick = 0; this.flinch = 0; this.aim = 1; this.mood = 'focus'; this.special = null; this.paint = 0; this.held = 'rookie'; this.shots = this.landed = this.lastLanded = 0; this.brain = null; this.stance = null; this.wear = 1; this.lastShot = 99; this.swapping = 0; this.fright = 0; this.jitter = 0;
+    this.hp = 0; this.down = this.ghost = false; this.rise = 0; this.home = null; this.press = 0;
     this.net = false; this.gave = -9;
     this.hopper = null; this.endless = false; this.boost = 1; this.body.spring = 1; this.rooted = false;
     this.person.clean(); this.person.hold(this.guns.rookie); this.person.share.safe.value = 0; this.person.group.visible = true;

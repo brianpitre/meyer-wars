@@ -20,7 +20,7 @@ const Strays = (() => {
       const b = this.body, w = this.want, go = Math.hypot(w.x, w.z) * w.speed; if (go > .05 && face === null) face = Math.atan2(w.x, w.z); const off = face === null ? 0 : turn(this.yaw, face), was = this.yaw; this.yaw = turn(0, this.yaw + clamp(off * (1 - Math.exp(-swift * dt)), -7 * dt, 7 * dt)); this.spin = damp(this.spin, dt > 0 ? turn(was, this.yaw) / dt : 0, 12, dt);
       const k = go > .05 ? w.speed * clamp(Math.cos(turn(this.yaw, Math.atan2(w.x, w.z))) * 1.3 + .1, .12, 1) : 0, n = Math.max(1, Math.ceil(dt / .02)); let news = ''; for (let i = 0; i < n; i++) news = b.move(dt / n, w.x, w.z, k, jump && !i, false) || news; this.ahead = b.vx * Math.sin(this.yaw) + b.vz * Math.cos(this.yaw); this.stuck = go > .3 && b.speed < go * .2 ? this.stuck + dt : 0; return news;
     }
-    mark(b, hit, d, size) { Paint.burst(hit.x, hit.y, hit.z, -d.x, -d.y, -d.z, b.color, 14, 2.8, .020); Sound.play.splat(hit.x, hit.z, .9); this.beast.mark(this.marks++ % 3, hit, Game.you.guy.paint, size); }
+    mark(b, hit, d, size) { Paint.burst(hit.x, hit.y, hit.z, -d.x, -d.y, -d.z, b.color, 14, 2.8, .020); Sound.play.splat(hit.x, hit.z, .9); const s = this.beast.spot(hit); this.beast.markAt(this.marks++ % 3, s, (b.by || Game.you).guy.paint, size); return s; }
   }
   function apart(crowd) {
     const others = [...(Game.you ? [Game.you] : []), ...crowd]; for (const a of out) { const p = a.body; if (a.away > 40) continue;

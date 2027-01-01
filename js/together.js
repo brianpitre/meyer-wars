@@ -1,7 +1,7 @@
 const Together = (() => {
   const $ = Screen.$, el = Screen.el, LETTERS = 'CHKLMPQRSWXY';
   let card = '', code = '', want = 1, seeking = null, boxes = null, words = null, trying = false, spoiled = false, awake = null;
-  const name = i => GUYS[i]?.name || '', names = l => l.map(name).join(' and '), rest = () => [0, 1, 2].filter(i => !Net.who.includes(i)), p = (text, cls = 'lead') => el('p', cls, text);
+  const name = i => GUYS[i]?.name || '', names = l => l.map(name).join(' and '), rest = () => [0, 1, 2].filter(i => !Net.who.includes(i)), team = () => !!World.PLAY[Game.pill].horde, p = (text, cls = 'lead') => el('p', cls, text);
   function four() { boxes = el('p', 'code'); boxes.setAttribute('role', 'img'); fill(''); return boxes; }
   function fill(c) { code = c; boxes.replaceChildren(...[0, 1, 2, 3].map(i => el('b', c[i] ? 'in' : i === c.length && card === 'join' ? 'next' : '', c[i] || ''))); boxes.setAttribute('aria-label', c ? 'Code: ' + [...c].join(' ') : 'No letters yet'); }
   function line() { words = p('', 'how'); words.setAttribute('role', 'status'); return words; }
@@ -45,26 +45,26 @@ const Together = (() => {
   function key(e) { if (!card || !Screen.open) return false; if (card !== 'join') return e.code === 'KeyP'; const k = e.key; if (k === 'Backspace') { if (!e.repeat || code) type(''); return true; } if (!/^[a-z0-9]$/i.test(k)) return false; if (!e.repeat && LETTERS.includes(k.toUpperCase())) type(k.toUpperCase()); return true; }
   Net.tell = (how, i) => {
     if (how === 'in') { Sound.play.take(); if (card === 'host' && Net.mates.length < want) door(); else { stop(); Screen.closeCard(); $(Game.state === 'end' ? 'again' : 'play').focus({ preventScroll: true }); } }
-    else if (how === 'left') { if (card === 'host') door(); else if (Net.host && i >= 0 && ['title', 'end'].includes(Game.state)) { stop(); card = 'left'; put(`${name(i)} left the game`, [p(`You and ${name(Net.mates[0])} can go on together. The computer plays ${name(i)}.`)], ok([['Add a third player', 'plain', () => host(2)]])); } }
+    else if (how === 'left') { if (card === 'host') door(); else if (Net.host && i >= 0 && ['title', 'end'].includes(Game.state)) { stop(); card = 'left'; put(`${name(i)} left the game`, [p(`You and ${name(Net.mates[0])} can go on together.${team() ? '' : ` The computer plays ${name(i)}.`}`)], ok([['Add a third player', 'plain', () => host(2)]])); } }
     else if (how === 'odd') sorry('That didn’t work', i);
     look();
   };
   function who() {
     Sound.play.click(); card = 'who'; const all = Net.mates, free = rest(), three = all.length > 1, boss = name(Net.who[0]);
     const us = Net.host ? `You are the host: you pick the game and the level, and you press Play. ${names(all)} ${three ? 'are the other players' : 'is the other player'}.` : `${boss} is the host, and picks the game and the level, and starts it. You are ${name(Game.picked)}. ${three ? `If you want to be ${name(all[1])}, press his name, and the two of you trade.` : 'If you want to be somebody else, press his name.'}`;
-    put('Playing together', [p(us + (free.length ? ` ${name(free[0])} is played by the computer.` : ''))], ok([...(Net.host && !three ? [['Add a third player', 'plain', () => host(2)]] : []), ['Stop playing together', 'plain', () => { leave(); Net.close(); }]]));
+    put('Playing together', [p(us + (free.length ? team() ? ` ${name(free[0])} sits this one out.` : ` ${name(free[0])} is played by the computer.` : ''))], ok([...(Net.host && !three ? [['Add a third player', 'plain', () => host(2)]] : []), ['Stop playing together', 'plain', () => { leave(); Net.close(); }]]));
   }
-  function notYet() { Sound.play.click(); card = 'not yet'; put('Not together yet', [p('Playing together works in Jungle and Neighborhood for now.')], ok()); }
+  function notYet() { Sound.play.click(); card = 'not yet'; put('One at a time', [p('Side Quest is for one player. Every other game works with two or three.')], ok()); }
   function lost(why, met) { if (card === 'host' && seeking) door(met ? why : ''); else sorry(met ? 'On your own again' : 'That didn’t work', why); }
   function sorry(title, why) { stop(); card = 'lost'; put(title, [p(why)], ok(SETTINGS.rooms && !Net.on ? [['Play together', 'plain', () => { Sound.play.click(); ask(); }]] : [])); }
   function look() {
     const on = Net.on && Net.met, all = Net.who, others = Net.mates, late = Net.late, boss = name(all[0]), wait = !on ? '' : Net.guest ? `Waiting for ${boss}` : Net.ready ? '' : `Getting ${late.length > 1 ? 'the others' : name(late[0])} ready`, b = document.body.classList;
     $('pair').hidden = !on && !SETTINGS.rooms; $('pair').classList.toggle('three', others.length > 1); $('pairword').replaceChildren(...(on ? [el('span', 'with', 'With '), names(others)] : ['Play together'])); b.toggle('linked', on); b.toggle('guest', on && Net.guest);
-    [...$('names').children].forEach((g, i) => { const k = all.indexOf(i), w = !on || i === Game.picked ? '' : k < 0 ? 'Computer' : k ? `Player ${k + 1}` : 'Host'; g.dataset.who = w; if (w) g.setAttribute('aria-label', `${name(i)}, ${w}`); else g.removeAttribute('aria-label'); });
-    for (const g of $('maps').children) g.classList.toggle('off', on && !Net.versus(g.dataset.map));
+    [...$('names').children].forEach((g, i) => { const k = all.indexOf(i), w = !on || i === Game.picked ? '' : k < 0 ? team() ? 'Sits out' : 'Computer' : k ? `Player ${k + 1}` : 'Host'; g.dataset.who = w; if (w) g.setAttribute('aria-label', `${name(i)}, ${w}`); else g.removeAttribute('aria-label'); });
+    for (const g of $('maps').children) g.classList.toggle('off', on && !Net.shared(g.dataset.map));
     for (const [id, says] of [['play', `Play as ${name(Game.picked)}`], ['again', 'Play again']]) { $(id).textContent = wait || says; $(id).classList.toggle('waits', !!wait); }
     const tip = $('padtips').children[1]; if (tip) tip.lastChild.textContent = on && Net.guest ? 'Player' : 'Player and level';
-    if (on) $('rule').textContent = `${Net.guest ? `${boss} picks the game and starts it. ` : ''}Every man for himself: ${SETTINGS.hitsToLose} hits and you’re out, and the last one standing wins.${Game.rank === 'expert' ? ' At night.' : ''}`;
+    if (on) $('rule').textContent = `${Net.guest ? `${boss} picks the game and starts it. ` : ''}${team() ? `${all.length > 2 ? 'The three' : 'The two'} of you against the ${World.PLAY[Game.pill].cast === 'dinos' ? 'dinosaurs' : 'stray dogs'}: hold out for two minutes, then meet the boss.` : `Every man for himself: ${SETTINGS.hitsToLose} hits and you’re out, and the last one standing wins.`}${Game.rank === 'expert' ? ' At night.' : ''}`;
     Screen.measure();
   }
   return { front, key, look, who, notYet, lost, get open() { return !!card && Screen.open; }, get card() { return card; } };

@@ -18,7 +18,10 @@ Each one comes in Easy, Medium, Hard and Night. Night is Hard after dark: lamps,
 
 ## Two or three players
 
-Play Jungle or Neighborhood together, each on your own device. One of you presses **Play together** and hosts, and gets a code of four letters. The others join with it. It's everybody for themselves, and if there are only two of you, the computer plays the third one.
+Every game but Side Quest can be played together, each of you on your own device. One of you presses **Play together** and hosts, and gets a code of four letters. The others join with it.
+
+- **Jungle and Neighborhood:** everybody for themselves. If there are only two of you, the computer plays the third one.
+- **Dog Horde and Dino Horde:** you are a team. More of them come, and every one of them takes double the paint with two players and triple with three, the boss too. Without any health left you are down, but not out: you get up again after a while, and much sooner with somebody beside you. It's over when all of you are down at once.
 
 The same Wi-Fi is the easiest. Two different homes should work too, unless one of the networks doesn't allow it.
 
