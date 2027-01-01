@@ -62,7 +62,7 @@ const Paint = (() => {
       owed--; const k = r();
       if (k < .55) { if (mist && Math.hypot(cam.x - mist[0], cam.z - mist[1]) < 46) speck(mist[0] + (r() - .5) * 4.4, Here.WATER + r() * .5, mist[1] + r() * 1.2, (r() - .5) * .9, .5 + r() * 1.0, .4 + r() * 1.1, MIST, .5 + r() * .7, 1.6 + r() * 1.6, 0, { g: .12, d: .5, a: .13, bigger: 1.6 }); }
       else if (k < .55 + dust) { const a = r() * TAU, d = 1.2 + r() * 8; speck(cam.x + Math.cos(a) * d, cam.y - 1 + r() * 2.8, cam.z + Math.sin(a) * d, (r() - .5) * .16, (r() - .5) * .08, (r() - .5) * .16, [1.7, 1.6, 1.1], .012 + r() * .014, 4 + r() * 3, 0, { g: 0, d: 0, a: .55 }); }
-      else if (k > .93) { const a = r() * TAU, d = 3 + r() * 13; speck(cam.x + Math.cos(a) * d, cam.y + 5 + r() * 4, cam.z + Math.sin(a) * d, (r() - .5) * .5, -.5, (r() - .5) * .5, leaves[Math.floor(r() * leaves.length)], .055 + r() * .05, 9 + r() * 4, 2, { g: .16, d: .2, a: 1 }); }
+      else if (k > .93 && leaves.length) { const a = r() * TAU, d = 3 + r() * 13; speck(cam.x + Math.cos(a) * d, cam.y + 5 + r() * 4, cam.z + Math.sin(a) * d, (r() - .5) * .5, -.5, (r() - .5) * .5, leaves[Math.floor(r() * leaves.length)], .055 + r() * .05, 9 + r() * 4, 2, { g: .16, d: .2, a: 1 }); }
     }
   }
   const FLYING = 180, balls = []; let ballMesh, ballTint; const M = new THREE.Matrix4(), X = V3(), Y = V3(), Z = V3(), O = V3(), D = V3();
@@ -79,7 +79,7 @@ const Paint = (() => {
       const b = balls[i], g = b.gun === 'harpy' ? GRAVITY * .35 : GRAVITY, mx = b.vx * dt, my = b.vy * dt - .5 * g * dt * dt, mz = b.vz * dt, far = Math.hypot(mx, my, mz) || 1e-6; b.vy -= g * dt; b.age += dt;
       D.set(mx / far, my / far, mz / far); O.set(b.x, b.y, b.z); const hit = Touch.ray(b.x, b.y, b.z, D.x, D.y, D.z, far + b.r); let end = hit ? hit.t : far, who = null, spot = null; const hx = hit && hit.nx, hy = hit && hit.ny, hz = hit && hit.nz, kind = hit && hit.kind;
       for (const t of targets) { if (t === b.by || !t.canBeHit(b)) continue; const s = t.struck(O, D, end, b.r + (b.r > .03 ? .04 : .012), b); if (s && s.t <= end) { end = s.t; who = t; spot = s; } }
-      if (b.y > Here.WATER && b.y + my < Here.WATER) { const t = (b.y - Here.WATER) / -my * far; if (t < end) { const x = b.x + D.x * t, z = b.z + D.z * t; if (Here.ground(x, z) < Here.WATER - .03 && Here.toWater(x, z) < 1.5) { on.water(b, x, Here.WATER, z); balls.splice(i, 1); continue; } } }
+      const sea = Here.POOL_TOP ?? Here.WATER; if (b.y > sea && b.y + my < sea) { const t = (b.y - sea) / -my * far; if (t < end) { const x = b.x + D.x * t, z = b.z + D.z * t; if (Here.tide ? Here.tide(x, z, sea) === sea : Here.ground(x, z) < sea - .03 && Here.toWater(x, z) < 1.5) { on.water(b, x, sea, z); balls.splice(i, 1); continue; } } }
       if (ear && b.by !== ear.who && !b.near) { const wx = ear.x - b.x, wy = ear.y - b.y, wz = ear.z - b.z, along = clamp(wx * D.x + wy * D.y + wz * D.z, 0, end), miss = Math.hypot(wx - D.x * along, wy - D.y * along, wz - D.z * along); if (miss < 1.5 && along > 0 && along < end) { b.near = true; on.pass(b, miss); } }
       if (who) { on.person(b, who, spot, D); balls.splice(i, 1); continue; }
       if (hit && end <= far + b.r) { on.land(b, b.x + D.x * end, b.y + D.y * end, b.z + D.z * end, hx, hy, hz, kind, D); balls.splice(i, 1); continue; }

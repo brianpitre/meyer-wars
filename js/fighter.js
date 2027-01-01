@@ -5,7 +5,7 @@ class Body {
   floor(up) { return Walk.floor(this.x, this.z, this.y + up, .2); }
   move(dt, wx, wz, speed, jump, duck) {
     let news = ''; const low = duck || (this.crouch > .3 && Walk.ceiling(this.x, this.z, this.y + 1.0, .2) < this.y + 1.74); this.crouch = damp(this.crouch, low ? 1 : 0, 12, dt); if (this.crouch < .01) this.crouch = 0;
-    const deep = Here.WATER - this.y; this.wade = deep > .08 && Here.ground(this.x, this.z) < Here.WATER ? smooth(.08, .55, deep) : 0; speed *= lerp(1, .52, this.crouch) * lerp(1, .62, this.wade);
+    const sea = this.sea = seaAt(this.x, this.z, this.y), deep = sea - this.y; this.wade = deep > .08 && (Here.tide || Here.ground(this.x, this.z) < sea) ? smooth(.08, .55, deep) : 0; speed *= lerp(1, .52, this.crouch) * lerp(1, .62, this.wade);
     const k = 1 - Math.exp(-(this.on ? 13 : 2.6) * dt); this.vx += (wx * speed - this.vx) * k; this.vz += (wz * speed - this.vz) * k;
     if (jump && this.on && this.crouch < .5) { this.vy = 5.2 * lerp(1, .8, this.wade) * (this.spring || 1); this.on = false; news = 'jump'; }
     const ox = this.x, oz = this.z; this.x += this.vx * dt; this.z += this.vz * dt; this.bump = Walk.push(this, this.r, this.tall, this.on ? .45 : .22); Here.fence(this);
@@ -30,6 +30,7 @@ class Fighter {
     this.yaw = this.pitch = 0; this.hits = []; this.safe = 0; this.out = 0; this.gone = false; this.wait = 0; this.kick = 0; this.flinch = 0; this.aim = 1; this.mood = 'focus'; this.special = null; this.paint = 0; this.held = 'rookie'; this.shots = this.landed = this.lastLanded = 0; this.brain = null; this.stance = null; this.wear = 1; this.lastShot = 99; this.swapping = 0; this.fright = 0; this.jitter = 0;
     this.hp = 0; this.down = this.ghost = false; this.rise = 0; this.home = null; this.press = 0;
     Object.assign(this, Gifts.blank()); this.person.share.veil.value.set(0, 0);
+    this.strikes = 0; this.grace = 0; this.victims = []; this.jailed = 0; this.sits = false;
     this.net = false; this.gave = -9;
     this.hopper = null; this.endless = false; this.boost = 1; this.body.spring = 1; this.rooted = false;
     this.person.clean(); this.person.hold(this.guns.rookie); this.person.share.safe.value = 0; this.person.group.visible = true;
@@ -45,9 +46,9 @@ class Fighter {
   middle(o = V3()) { const b = this.body; return o.set(b.x, b.y + lerp(1.12, .70, b.crouch) * this.guy.tall, b.z); }
   canBeHit() { return !this.gone && !this.out && !(this.warp > 0); }
   struck(o, d, far, fat) { return this.person.struck(o, d, far, fat); }
-  tick(dt) { this.safe = Math.max(0, this.safe - dt); this.wait = Math.max(0, this.wait - dt); this.kick = damp(this.kick, 0, 16, dt); this.flinch = damp(this.flinch, 0, 5, dt); this.swapping = Math.max(0, this.swapping - dt * 3.2); this.lastShot += dt; this.gun.tick(dt); }
+  tick(dt) { this.safe = Math.max(0, this.safe - dt); this.grace = Math.max(0, this.grace - dt); this.wait = Math.max(0, this.wait - dt); this.kick = damp(this.kick, 0, 16, dt); this.flinch = damp(this.flinch, 0, 5, dt); this.swapping = Math.max(0, this.swapping - dt * 3.2); this.lastShot += dt; this.gun.tick(dt); }
   pose(dt, time = 0) {
     const b = this.body, S = this.person.share.safe; S.value = this.safe > 0 && !this.out ? .10 + .10 * Math.sin(time * 14) + .06 : 0;
-    const j = this.jitter * .016, up = this.flies; this.person.pose({ x: b.x + Math.sin(time * 91) * j, y: b.y, z: b.z + Math.sin(time * 77 + 1) * j, fright: this.fright, yaw: this.yaw, pitch: up ? 0 : this.pitch, vx: up ? 0 : b.vx, vz: up ? 0 : b.vz, aim: up ? 0 : this.aim, crouch: b.crouch, air: up || b.on ? 0 : 1, ground: !up && !this.perch, lean: this.lean, bank: this.bank, kick: this.kick, flinch: this.flinch, out: this.out && !up ? 1 : 0, stance: up ? Moves.fly(time + this.slot * 1.7, this.rush) : this.stance && this.stance(time + this.slot * 1.7), wear: this.wear, mood: this.fright ? 'shock' : this.flinch > .35 ? 'ouch' : this.out ? 'worry' : this.mood }, dt);
+    const j = this.jitter * .016, up = this.flies; this.person.pose({ x: b.x + Math.sin(time * 91) * j, y: b.y, z: b.z + Math.sin(time * 77 + 1) * j, fright: this.fright, yaw: this.yaw, pitch: up ? 0 : this.pitch, vx: up ? 0 : b.vx, vz: up ? 0 : b.vz, aim: up ? 0 : this.aim, crouch: b.crouch, air: up || b.on ? 0 : 1, ground: !up && !this.perch && !this.sits, lean: this.lean, bank: this.bank, kick: this.kick, flinch: this.flinch, out: this.out && !up && !this.jailed ? 1 : 0, stance: up ? Moves.fly(time + this.slot * 1.7, this.rush) : this.stance && this.stance(time + this.slot * 1.7), wear: this.wear, mood: this.fright ? 'shock' : this.flinch > .35 ? 'ouch' : this.out ? 'worry' : this.mood }, dt);
   }
 }

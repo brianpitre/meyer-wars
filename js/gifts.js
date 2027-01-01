@@ -33,11 +33,11 @@ const Gifts = (() => {
     }
   }
   const skies = new Map(); function sky(i) { const A = Paths.all(); let s = skies.get(A.X); if (!s) skies.set(A.X, s = new Uint8Array(Paths.count)); return (s[i] ||= Touch.ray(A.X[i], A.Y[i] + .9, A.Z[i], 0, 1, 0, 16) ? 2 : 1) === 1; }
-  const dry = p => p.y > Here.WATER + .12 && !Pits.at(p.x, p.z, 1.5) && !Goods.inCamp(p, 5.5), off = (p, list, far) => list.every(o => Math.hypot(o.x - p.x, o.z - p.z) > far);
+  const dry = p => p.y > seaAt(p.x, p.z, p.y) + .12 && !Pits.at(p.x, p.z, 1.5) && !Goods.inCamp(p, 5.5), off = (p, list, far) => list.every(o => Math.hypot(o.x - p.x, o.z - p.z) > far);
   function place() {
     const ok = Paths.easy(), [hx, hz] = Here.HEART, out = l => l.filter(o => !o.gone), team = Game.fighters.filter(f => !f.gone && !f.out).map(f => f.body);
     for (let k = 0; k < 160; k++) {
-      const a = any(0, TAU), d = Math.sqrt(rnd()) * Here.ROAM * 1.05, x = hx * .5 + Math.cos(a) * d, z = hz * .5 + Math.sin(a) * d, i = Paths.near(x, Here.ground(x, z), z); if (i < 0 || !ok[i]) continue; const p = Paths.spot(i); if (Math.hypot(p.x - x, p.z - z) > 2 || !dry(p) || !sky(i)) continue;
+      const a = any(0, TAU), d = Math.sqrt(rnd()) * Here.ROAM * 1.05, x = hx * .5 + Math.cos(a) * d, z = hz * .5 + Math.sin(a) * d, i = Paths.near(x, someFloor(x, z, rnd), z); if (i < 0 || !ok[i]) continue; const p = Paths.spot(i); if (Math.hypot(p.x - x, p.z - z) > 2 || !dry(p) || !sky(i)) continue;
       if (off(p, team, k < 110 ? GIFT.far : 5) && off(p, out(stars), 18) && off(p, out(Game.hidden), 3) && (!Horde.on || off(p, out(Goods.items), 2.5)) && (k > 90 || Here.ROADS.toRoad(p.x, p.z) < 9)) return p;
     } return null;
   }
@@ -74,10 +74,10 @@ const Gifts = (() => {
       b.x = x; b.y = y - h; b.z = z;
     } return hit;
   }
-  function camp(b, dt) { if (!Camp.on) return; const [x, z] = Camp.out(0, 0), R = 3.7, g = Here.ground(x, z), dx = b.x - x, dy = Math.max(0, b.y - g), dz = b.z - z, d = Math.hypot(dx, dy, dz); if (d >= R || d < .01) return; const nx = dx / d, ny = dy / d, nz = dz / d, v = b.vx * nx + b.vy * ny + b.vz * nz, k = Math.min(R - d, 11 * dt); b.x += nx * k; b.y += ny * k; b.z += nz * k; if (v < 0) { b.vx -= v * nx; b.vy -= v * ny; b.vz -= v * nz; } }
+  function camp(b, dt) { if (!Camp.on) return; const [x, z] = Camp.out(0, 0), R = 3.7, g = Camp.underfoot(x, z), dx = b.x - x, dy = Math.max(0, b.y - g), dz = b.z - z, d = Math.hypot(dx, dy, dz); if (d >= R || d < .01) return; const nx = dx / d, ny = dy / d, nz = dz / d, v = b.vx * nx + b.vy * ny + b.vz * nz, k = Math.min(R - d, 11 * dt); b.x += nx * k; b.y += ny * k; b.z += nz * k; if (v < 0) { b.vx -= v * nx; b.vy -= v * ny; b.vz -= v * nz; } }
   function edge(b) { Here.fence(b); if (Here.EDGE && b.y > 4) b.z = clamp(b.z, -Here.EDGE, Here.EDGE); }
   function glide(f, dt, tx, ty, tz, rate = 3.4) {
-    const b = f.body, over = b.y - Math.max(Here.ground(b.x, b.z), Here.WATER) - GIFT.fly.high; if (over > -1.5) ty = Math.min(ty, -clamp(over * 1.6, -2.4, 4)); b.vx = damp(b.vx, tx, rate, dt); b.vz = damp(b.vz, tz, rate, dt); b.vy = damp(b.vy, ty, rate * 1.3, dt); let hit = false;
+    const b = f.body, over = b.y - Math.max(Here.ground(b.x, b.z), Here.WATER, Here.LOFT ?? -99) - GIFT.fly.high; if (over > -1.5) ty = Math.min(ty, -clamp(over * 1.6, -2.4, 4)); b.vx = damp(b.vx, tx, rate, dt); b.vz = damp(b.vz, tz, rate, dt); b.vy = damp(b.vy, ty, rate * 1.3, dt); let hit = false;
     const n = Math.max(1, Math.ceil(Math.hypot(b.vx, b.vy, b.vz) * dt / .12)), h = dt / n; for (let i = 0; i < n; i++) { b.x += b.vx * h; b.y += b.vy * h; b.z += b.vz * h; if (bump(b, WHOLE)) hit = true; camp(b, h); edge(b); const g = Here.ground(b.x, b.z), low = g < Here.WATER - .5 ? Here.WATER + .10 : g; if (b.y < low) { b.y = low; if (b.vy < 0) b.vy = 0; } }
     b.on = false; b.crouch = damp(b.crouch, 0, 8, dt); b.lag = damp(b.lag, 0, 14, dt); b.wade = 0; return hit;
   }
@@ -115,7 +115,7 @@ const Gifts = (() => {
     if (f.aloft > .6 && (f.lands || rise < 0 || z > .3 && f.pitch < -.30)) touch(f, below(b), dt); return 1;
   }
   function elsewhere(f) {
-    const ok = Paths.easy(), b = f.body, them = foes(f).map(o => o.body); for (let k = 0; k < 300; k++) { const i = Math.floor(rnd() * Paths.count); if (!ok[i]) continue; const p = Paths.spot(i); if (Math.hypot(p.x - b.x, p.z - b.z) < GIFT.hole.far || !dry(p) || !off(p, them, k < 200 ? 9 : 5) || Math.hypot(p.x - Here.HEART[0], p.z - Here.HEART[1]) > Here.ROAM * 1.5) continue; p.yaw = open(p); return p; } return null;
+    const ok = Paths.easy(), b = f.body, them = foes(f).map(o => o.body); for (let k = 0; k < 300; k++) { const i = Math.floor(rnd() * Paths.count); if (!ok[i] || Here.DECKS && can(f, 'fly') && !sky(i)) continue; const p = Paths.spot(i); if (Math.hypot(p.x - b.x, p.z - b.z) < GIFT.hole.far || !dry(p) || !off(p, them, k < 200 ? 9 : 5) || Math.hypot(p.x - Here.HEART[0], p.z - Here.HEART[1]) > Here.ROAM * 1.5) continue; p.yaw = open(p); return p; } return null;
   }
   function open(p) { const to = Math.atan2(Here.MIDDLE[0] - p.x, Here.MIDDLE[1] - p.z); let best = to, most = -1; for (let i = 0; i < 12; i++) { const a = to + i / 12 * TAU, h = Touch.ray(p.x, p.y + 1.5, p.z, Math.sin(a), 0, Math.cos(a), 18), s = (h ? h.t : 18) + 5 * Math.cos(a - to); if (s > most) { most = s; best = a; } } return best; }
   function warp(f, from, to) {
@@ -184,16 +184,17 @@ const Gifts = (() => {
   function forBrain(br) { const f = br.me, b = f.body; if (!live || f.gift > 4) return null; let best = null, bd = (20 + br.lv.see * .5) * Here.ROAM / 40; for (const s of stars) { const c = s.claimed; if (s.gone || s.born < 4 || c && c !== br && c.me.brain === c && c.state === 'fetch') continue; const d = Math.hypot(s.x - b.x, s.z - b.z); if (d < bd) { bd = d; best = s; } } return best && rnd() < br.lv.star ? best : null; }
   function mind(f, dt) {
     if (!(f.gift > 0) || f.out || f.down) return; f.plan -= dt; const sore = f.flinch > .7, hurt = sore && !f.sore && rnd() < f.brain.lv.star; f.sore = sore; if (can(f, 'hole')) { if (f.giftWait <= 0 && !f.warp && (f.plan < 0 || hurt)) { f.plan = any(6, 11); go(f); } }
-    else if (can(f, 'fly') && !f.flies && f.gift > 3 && (f.plan < 0 || hurt)) { const to = elsewhere(f); f.plan = any(6, 12); if (!to) return; up(f); f.goal = to; f.high = any(5, 8.5); f.stall = 0; }
+    else if (can(f, 'fly') && !f.flies && f.gift > 3 && (f.plan < 0 || hurt) && (!Here.DECKS || sky(Paths.near(f.body.x, f.body.y, f.body.z)))) { const to = elsewhere(f); f.plan = any(6, 12); if (!to) return; up(f); f.goal = to; f.high = any(5, 8.5); f.stall = 0; }
   }
   function auto(f, dt) {
-    const b = f.body; f.aloft += dt; if (f.sinks) return sink(f, dt); const g = f.goal; if (!g) { f.sinks = .001; return; } const dx = g.x - b.x, dz = g.z - b.z, d = Math.hypot(dx, dz) || 1, V = GIFT.fly.speed * .84, go = clamp(f.aloft - .3), high = Math.max(Here.ground(b.x, b.z), Here.WATER, g.y) + f.high, x0 = b.x, z0 = b.z;
+    const b = f.body; f.aloft += dt; if (f.sinks) return sink(f, dt); const g = f.goal; if (!g) { f.sinks = .001; return; } const dx = g.x - b.x, dz = g.z - b.z, d = Math.hypot(dx, dz) || 1, V = GIFT.fly.speed * .84, go = clamp(f.aloft - .3), high = Math.max(Here.ground(b.x, b.z), Here.WATER, Here.LOFT ?? -99, g.y) + f.high, x0 = b.x, z0 = b.z;
     f.yaw = turn(0, f.yaw + clamp(turn(f.yaw, Math.atan2(dx, dz)), -3.2 * dt, 3.2 * dt)); f.pitch = damp(f.pitch, d < 6 ? -.4 : 0, 4, dt); const hit = glide(f, dt, dx / d * V * go, clamp((high - b.y) * 1.6, -3, 5.5), dz / d * V * go); f.stall = hit && Math.hypot(b.x - x0, b.z - z0) < V * .35 * dt ? f.stall + dt : Math.max(0, f.stall - dt); if (f.stall > .3) { f.stall = 0; f.high = Math.min(f.high + 2.5, GIFT.fly.high - .5); }
     if (d < 2.2 || f.aloft > 14) f.sinks = .001;
   }
   function carries(f, dt, playing) { if (f === Game.you && !Game.robot && !f.out) return f.warp > 0 && f.warp < HALF; if (f.warp > 0) return true; if (!f.flies && !f.perch) { if (f.brain && playing) mind(f, dt); return f.warp > 0; } if (f.brain || f.out) { if (f.out && !f.sinks) { f.sinks = .001; f.goal = null; } auto(f, dt); f.see(); return true; } return false; }
   function begin(many = 1, theirs = false) { over(); if (!GIFT.on) return; Here.ROADS.toRoad(0, 0); Paths.easy(); live = true; guest = theirs; want = Math.min(stars.length, Horde.on ? GIFT.out.horde[many] : GIFT.out.match); said = {}; humIn = 1; for (let i = 0; i < want; i++) stars[i].back = GIFT.first + i * 4; }
   function calm() { live = false; for (const s of stars) if (!s.gone) { burst(s.x, s.y + 1, s.z, 10, GOLD); s.hide(0); } for (const f of Game.fighters) if (!f.net) lose(f); }
+  function again() { if (!GIFT.on) return; live = true; humIn = 1; for (let i = 0; i < want; i++) if (stars[i].gone) stars[i].back = 14 + i * 4; }
   function over() { live = false; for (const s of stars) s.hide(0); for (const h of holes) h.shut(); for (const f of Game.fighters) clean(f); hud(); }
   function step(dt) {
     const G = Game, you = G.you, t = G.time, eye = G.cam.position, play = G.state === 'play'; if (live && (G.state === 'over' || Horde.on && Horde.calm)) calm(); let near = 1e9, hum = null;
@@ -218,7 +219,7 @@ const Gifts = (() => {
     if (now !== was) { was = now; el.hidden = !has; document.body.classList.toggle('gifted', has); const b = Screen.$('tgift'); b.hidden = !has || kind === 'ghost'; if (has) { el.style.setProperty('--c', mixHex(f.guy.paint, '#ffffff', .22)); el.querySelector('path').setAttribute('d', ICON[kind]); el.querySelector('span').textContent = f.flies ? 'Land' : WORDS[kind].name; const q = el.querySelector('kbd'); q.textContent = key; q.hidden = !key; b.querySelector('path').setAttribute('d', ICON[kind]); b.setAttribute('aria-label', kind === 'hole' ? 'Open a hole in space' : f.flies ? 'Land' : 'Fly'); b.classList.toggle('down', kind === 'fly' && f.flies); } }
     document.body.classList.toggle('unseen', has && kind === 'ghost'); document.body.classList.toggle('flying', !!f && f.flies); if (!has) return; const w = Math.round(clamp(f.gift / GIFT.secs) * 1000) / 10; if (w !== wide) { wide = w; el.querySelector('b').style.width = w + '%'; } el.classList.toggle('late', f.gift < 5);
   }
-  const pings = list => { const out = stars.filter(s => !s.gone); return out.length ? [...list, ...out.map(s => ({ x: s.x, z: s.z, t: 3, hex: '#FFD23F', star: true }))] : list; };
+  const pings = list => { const out = stars.filter(s => !s.gone); return out.length ? [...list, ...out.map(s => ({ x: s.x, y: s.y, z: s.z, t: 3, hex: '#FFD23F', star: true }))] : list; };
   const hides = f => !!f && (f.unseen || f.flies || f.perch || f.warp > 0);
   const lights = () => [...stars.filter(s => !s.gone).map(s => ({ x: s.x, y: s.y + 1, z: s.z, r: 5, col: [2.6, 2.0, .8], k: smooth(0, .5, s.born) })), ...holes.filter(h => h.grow > .01).map(h => ({ x: h.x, y: h.y, z: h.z, r: 7.5, col: [1.1, 2.6, 6.5], k: h.grow }))];
   const about = f => Math.ceil(Math.max(0, f.gift) * 10) * 8 + (f.flies ? 1 : 0) + (f.perch ? 2 : 0) + (f.sinks ? 4 : 0);
@@ -228,5 +229,5 @@ const Gifts = (() => {
   }
   const told = (i, x, y, z) => { if (live && stars[i]) lay(stars[i], x, y, z); }, got = (i, slot) => { if (live && stars[i] && Game.fighters[slot]) grab(Game.fighters[slot], stars[i]); };
   function build(S) { if (stars.length) return; scene = S; const shape = starShape(), gold = Look.toy({ rim: .55, rimCol: [1.3, 1.1, .6], glow: .42 }), bead = GUYS.map(g => { const m = new Mold(); m.add(SHAPE.ball(.045, 16, 12), null, mixHex(g.paint, '#ffffff', .15), { gloss: .6 }); return { shape: m.geometry(), look: Look.toy({ rim: .5, rimCol: [1, 1, 1], glow: 1.5 }) }; }); for (let i = 0; i < Math.max(GIFT.out.match, ...GIFT.out.horde); i++) stars.push(new Star(i, shape, gold, bead)); for (let i = 0; i < 6; i++) holes.push(new Hole()); }
-  return { build, warm, begin, over, step, draw, press, moves, carries, forBrain, give, lose, drop, clean, blank, pings, hides, dark, lights, about, heed, told, got, warp, up, land, below, nearest, elsewhere, place, glide, lay, nearTri: (p, o, x, y, z) => { closest(p, o, x, y, z); return Math.hypot(x - C.x, y - C.y, z - C.z); }, WORDS, LONG, HALF, get live() { return live; }, get stars() { return stars; }, get holes() { return holes; }, get wind() { const f = Game.you; return f && f.flies ? .25 + .75 * f.rush : 0; }, get tilt() { const f = Game.you; return f && !calmer ? f.bank * -.34 : 0; }, get fast() { const f = Game.you; return f ? f.rush : 0; }, calmer, set seed(n) { rnd = seeded(n); } };
+  return { build, warm, begin, again, over, step, draw, press, moves, carries, forBrain, give, lose, drop, clean, blank, pings, hides, dark, lights, about, heed, told, got, warp, up, land, below, nearest, elsewhere, place, glide, lay, nearTri: (p, o, x, y, z) => { closest(p, o, x, y, z); return Math.hypot(x - C.x, y - C.y, z - C.z); }, WORDS, LONG, HALF, get live() { return live; }, get stars() { return stars; }, get holes() { return holes; }, get wind() { const f = Game.you; return f && f.flies ? .25 + .75 * f.rush : 0; }, get tilt() { const f = Game.you; return f && !calmer ? f.bank * -.34 : 0; }, get fast() { const f = Game.you; return f ? f.rush : 0; }, calmer, set seed(n) { rnd = seeded(n); } };
 })();

@@ -51,7 +51,7 @@ const Together = (() => {
   };
   function who() {
     Sound.play.click(); card = 'who'; const all = Net.mates, free = rest(), three = all.length > 1, boss = name(Net.who[0]);
-    const us = Net.host ? `You are the host: you pick the game and the level, and you press Play. ${names(all)} ${three ? 'are the other players' : 'is the other player'}.` : `${boss} is the host, and picks the game and the level, and starts it. You are ${name(Game.picked)}. ${three ? `If you want to be ${name(all[1])}, press his name, and the two of you trade.` : 'If you want to be somebody else, press his name.'}`;
+    const us = Net.host ? `You are the host: you pick the game and the level${team() ? '' : ', and how many hits it takes'}, and you press Play. ${names(all)} ${three ? 'are the other players' : 'is the other player'}.` : `${boss} is the host. He picks the game and the level${team() ? '' : ', and how many hits it takes'}, and starts it. You are ${name(Game.picked)}. ${three ? `If you want to be ${name(all[1])}, press his name, and the two of you trade.` : 'If you want to be somebody else, press his name.'}`;
     put('Playing together', [p(us + (free.length ? team() ? ` ${name(free[0])} sits this one out.` : ` ${name(free[0])} is played by the computer.` : ''))], ok([...(Net.host && !three ? [['Add a third player', 'plain', () => host(2)]] : []), ['Stop playing together', 'plain', () => { leave(); Net.close(); }]]));
   }
   function notYet() { Sound.play.click(); card = 'not yet'; put('One at a time', [p('Side Quest is for one player. Every other game works with two or three.')], ok()); }
@@ -64,7 +64,6 @@ const Together = (() => {
     for (const g of $('maps').children) g.classList.toggle('off', on && !Net.shared(g.dataset.map));
     for (const [id, says] of [['play', `Play as ${name(Game.picked)}`], ['again', 'Play again']]) { $(id).textContent = wait || says; $(id).classList.toggle('waits', !!wait); }
     const tip = $('padtips').children[1]; if (tip) tip.lastChild.textContent = on && Net.guest ? 'Player' : 'Player and level';
-    if (on) $('rule').textContent = `${Net.guest ? `${boss} picks the game and starts it. ` : ''}${team() ? `${all.length > 2 ? 'The three' : 'The two'} of you against the ${World.PLAY[Game.pill].cast === 'dinos' ? 'dinosaurs' : 'stray dogs'}: hold out for two minutes, then meet the boss.` : `Every man for himself: ${SETTINGS.hitsToLose} hits and you’re out, and the last one standing wins.`}${Game.rank === 'expert' ? ' At night.' : ''}`; if (on) $('rule').append(...Screen.power(GUYS[Game.picked]));
     Screen.measure();
   }
   return { front, key, look, who, notYet, lost, get open() { return !!card && Screen.open; }, get card() { return card; } };

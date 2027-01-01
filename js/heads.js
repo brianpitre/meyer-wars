@@ -164,15 +164,21 @@ const Heads = (() => {
       line: a => steps(Math.abs(a), [0, 43], [42, 42], [58, 32], [66, 15], [73, 0], [81, 0], [88, 15], [106, 8], [122, -24], [180, -40]), end: () => -90,
       full: (a, p) => lerp(.003, .0165, smooth(-34, 34, p)), curls: 1500,
     },
+    halo: {
+      line: a => steps(Math.abs(a), [0, 43], [42, 42], [58, 32], [66, 15], [73, 2], [81, 2], [88, 15], [106, 8], [122, -24], [180, -40]), end: () => -90,
+      full: (a, p) => lerp(.020, .050, smooth(-40, 46, p)) + .016 * bump(Math.abs(a), p, 100, 16, 46, 30) - .012 * bump(a, p, 0, 40, 40, 14), curls: 620, bump: .0125,
+    },
   };
   const HATS = {
     beanie: { edge: a => steps(Math.abs(a), [0, 31], [50, 25], [100, 10], [180, 1]), room: .0070 },
     cap: { edge: a => steps(Math.abs(a), [0, 34], [50, 31], [90, 19], [180, 5]), room: .0070 },
     bucket: { edge: a => steps(Math.abs(a), [0, 33], [60, 29], [100, 19], [180, 9]), room: .0070 },
+    peaked: { edge: a => steps(Math.abs(a), [0, 35], [60, 31], [100, 21], [180, 9]), room: .0070 },
+    straw: { edge: a => steps(Math.abs(a), [0, 33], [60, 29], [100, 19], [180, 9]), room: .0070 },
   };
   function hat(M, look, S, O) {
     const h = look.hat, H = HATS[h.kind], o = { gloss: .05, skin: B.head }, dark = shadeHex(h.color, -.26), light = shadeHex(h.color, .12), band = h.band || dark, shell = (at, us, vs, color, more, c = [0, .06, 0]) => M.add(SHAPE.outward(SHAPE.drape(at, us, vs, true), ...c), O, color, { ...o, ...more }), base = (a, off = .0125, up = 0) => V3(...S(a, H.edge(a) + up, off));
-    const flap = (at, us, close, fat, color, under) => { const vs = [0, .24, .28, .5, .54, .76, .80, .94, 1], n = vs.length; M.add(SHAPE.outward(SHAPE.drape((u, i) => { const low = i >= n, p = at(u, vs[low ? n * 2 - 1 - i : i]); if (low) p.y -= fat; return [p.x, p.y, p.z]; }, us, run(0, n * 2 - 1, n * 2 - 1), close)), O, (x, y, z, i) => { const j = i % (n * 2); return j >= n ? under : j === 2 || j === 4 || j === 6 ? dark : color; }, o); };
+    const flap = (at, us, close, fat, color, under, more = o) => { const vs = [0, .24, .28, .5, .54, .76, .80, .94, 1], n = vs.length; M.add(SHAPE.outward(SHAPE.drape((u, i) => { const low = i >= n, p = at(u, vs[low ? n * 2 - 1 - i : i]); if (low) p.y -= fat; return [p.x, p.y, p.z]; }, us, run(0, n * 2 - 1, n * 2 - 1), close)), O, (x, y, z, i) => { const j = i % (n * 2); return j >= n ? under : j === 2 || j === 4 || j === 6 ? dark : typeof color === 'function' ? color(x, y, z, j) : color; }, more); };
     if (h.kind === 'beanie') {
       const ribs = a => Math.cos(a * rad * 42);
       shell((a, t) => S(a, lerp(H.edge(a) + 8, 90, t), .0125 + .0130 * smooth(.20, .72, t) - .006 * smooth(.80, 1, t) + .0010 * ribs(a) * smooth(1, .72, t)), run(-180, 180, 126), [0, .1, .2, .32, .44, .56, .68, .78, .87, .94, 1], h.color, { dim: (x, y) => .82 + .18 * smooth(.055, .10, y) });
@@ -183,6 +189,22 @@ const Heads = (() => {
       M.add(SHAPE.ball(1, 12, 8), O.clone().multiply(place(...S(0, 90, .0135), { sx: .0075, sy: .0042, sz: .0075 })), dark, o);
       const F = V3(0, -.20, 1).normalize(); flap((u, v) => { const b = base(u * 66, .0110, 2.5), l = .078 * Math.sqrt(Math.max(0, 1 - Math.abs(u) ** 2.6)); return b.addScaledVector(F, l * v).add(V3(-b.x * .05 * v, -.011 * u * u * v - .006 * v * v, 0)); }, crisp(run(-1, 1, 24), [-.98, .98], .008), false, .0034, h.bill || h.color, shadeHex(h.bill || h.color, -.35));
       if (h.badge) { const at = (x, y, off) => S(x, 57 + y, high(x, 57 + y) + .0006 + off); for (const [k, c, e] of [[1, dark, 0], [.86, h.badge, .0008]]) M.add(SHAPE.outward(SHAPE.drape((r, t) => at(Math.cos(t) * r * 19 * k, Math.sin(t) * r * 12.5 * k, .0010 * (1 - r) + e), [0.02, .5, 1], run(0, TAU, 28), false)), O, c, o); for (const [x, y, w] of [[0, 4.4, 5], [0, .6, 7], [0, -3.4, 9]]) M.add(SHAPE.outward(SHAPE.drape((u, v) => at(x + u * w * (1 - v), y + v * 5.6 - 2.6, .0024), [-1, 0, 1], [0, .5, .97])), O, shadeHex(h.color, -.1), o); }
+    }
+    if (h.kind === 'peaked') {
+      const gold = '#E4B33A', mid = V3(0, 0, -.006), rows = [[1, 0, 0], [1.014, .003, 0], [1.014, .034, 0], [1.004, .0365, 0], [1.05, .046, 1], [1.13, .060, 1], [1.185, .0715, 1], [1.20, .0785, 1], [1.18, .0835, 1], [1.08, .0885, 1], [.80, .0935, 1], [.42, .0965, 1], [0, .0975, 1]];
+      const at = (a, i, out = 0) => { const b = base(a, .0125), [k, up] = rows[i], f = Math.max(0, Math.cos(a * rad)), flat = smooth(.0365, .0785, up), x = b.x - mid.x, z = b.z - mid.z, l = Math.hypot(x, z) || 1, q = k + out / l; return [x * q, b.y + up + .012 * f * flat - (b.y - .035) * .30 * flat, mid.z + z * q]; };
+      shell((a, i) => at(a, i), run(-180, 180, 60), rows.map((_, i) => i), (x, y, z, i) => rows[i % rows.length][2] ? h.color : '#16181E', { dim: (x, y) => 1 });
+      for (const [i, c, r] of [[7, h.trim || '#16181E', .0016], [1, gold, .0024]]) M.add(SHAPE.hose(run(i === 1 ? -66 : -180, i === 1 ? 66 : 176, 44).map(a => { const p = at(a, i, .0015); return [p[0], p[1] + (i === 1 ? .003 : 0), p[2]]; }), r, { rings: 90, sides: 6 }), O, c, { gloss: .55, skin: B.head });
+      const F = V3(0, -.52, 1).normalize(); flap((u, v) => { const b = V3(...at(u * 64, 0)), l = .056 * Math.sqrt(Math.max(0, 1 - Math.abs(u) ** 2.4)); return b.addScaledVector(F, l * v).add(V3(-b.x * .04 * v, -.010 * u * u * v, 0)); }, run(-1, 1, 30), false, .0032, '#121418', '#0B0C0F', { gloss: .85, skin: B.head });
+      const c = V3(...at(0, 2)), m = O.clone().multiply(place(c.x, c.y - .004, c.z + .0035, { rx: -.10 })), put = (g, x, y, z, more) => M.add(g, m.clone().multiply(place(x, y, z, more)), gold, { gloss: .7, skin: B.head }); put(SHAPE.ring(.0105, .0022, 22, 7), 0, 0, 0); put(SHAPE.cyl(.0016, .0016, .0165, 6), 0, 0, .0016); put(SHAPE.box(.0095, .0020, .0022, .0006), 0, .0045, .0016); for (const s of [-1, 1]) for (let k = 0; k < 5; k++) put(SHAPE.ball(1, 7, 5), s * (.0145 + k * .0034), -.0085 + k * .0046, -.0008 - k * .0006, { rz: -s * .7, sx: .0024, sy: .0058, sz: .0016 });
+      for (const s of [-1, 1]) { const b = at(s * 66, 1); M.add(SHAPE.ball(.0046, 9, 7), O.clone().multiply(place(b[0] * 1.02, b[1] + .003, b[2])), gold, { gloss: .7, skin: B.head }); }
+    }
+    if (h.kind === 'straw') {
+      const top = S(0, 90, .0150)[1] + .004, mid = V3(0, 0, -.006), ring = a => base(a, .0125), wide = h.wide || .112, tone = k => k % 2 ? h.color : shadeHex(h.color, -.085), P = [0, .12, .24, .36, .48, .58, .68, .78, .87, .94, 1];
+      const wall = (a, t, out = 0) => { const b = ring(a), up = Math.sin(Math.min(1, t) * Math.PI / 2), k = t < .36 ? lerp(1, .955, t / .36) : .955 * Math.cos(smooth(.36, 1, t) * Math.PI / 2) ** .62; return [(b.x - mid.x) * (k + out), lerp(b.y, top, up ** .92), mid.z + (b.z - mid.z) * (k + out)]; };
+      shell((a, i) => wall(a, P[i]), run(-180, 180, 54), P.map((_, i) => i), (x, y, z, i) => tone(i % P.length)); shell((a, i) => wall(a, [0, .01, .30, .31][i], [0, .022, .026, 0][i]), run(-180, 180, 54), [0, 1, 2, 3], band);
+      flap((a, v) => { const b = ring(a), r = V3(b.x, 0, b.z - mid.z).normalize(), s = Math.sin(a * rad); return b.addScaledVector(r, wide * v - .001).add(V3(0, .003 - wide * (.20 + .16 * s * s) * v * v + .0075 * v * v * Math.sin(a * rad * 3 + .8), 0)); }, run(-180, 180, 66), true, .0026, (x, y, z, j) => tone(j), shadeHex(h.color, -.24));
+      { const q = V3(...wall(-118, .16, .032)), m = O.clone().multiply(place(q.x, q.y, q.z, { ry: -118 * rad })); for (const s of [-1, 1]) { M.add(SHAPE.ball(1, 10, 7), m.clone().multiply(place(s * .0125, .002, .002, { rz: s * .35, sx: .0125, sy: .0078, sz: .0042 })), band, o); M.add(SHAPE.box(.0105, .046, .0016, .0006), m.clone().multiply(place(s * .0085, -.020, .006, { rz: s * .22, rx: -.7 })), shadeHex(band, -.08), o); } M.add(SHAPE.ball(1, 8, 6), m.clone().multiply(place(0, .002, .004, { sx: .0050, sy: .0060, sz: .0046 })), shadeHex(band, -.14), o); }
     }
     if (h.kind === 'bucket') {
       const top = S(0, 90, .0105)[1], ring = a => base(a, .0125), mid = V3(0, 0, -.006), wall = (a, t, out = 0) => { const b = ring(a), c = clamp((t - .62) / .26), k = t < .62 ? lerp(1, .90, t / .62) : t < .88 ? lerp(.70, .90, Math.cos(c * Math.PI / 2)) : lerp(.70, 0, (t - .88) / .12), y = t < .62 ? lerp(b.y, top - .022, t / .62) : t < .88 ? top - .022 + .020 * Math.sin(c * Math.PI / 2) : top - .002 + .002 * (t - .88) / .12, w = 1 + .010 * Math.sin(a * rad * 5 + y * 60) * smooth(0, .3, t) * smooth(.9, .7, t); return [(b.x - mid.x) * (k * w + out), y, mid.z + (b.z - mid.z) * (k * w + out)]; };
@@ -203,7 +225,7 @@ const Heads = (() => {
     if (st.curls) {
       const N = st.curls, G = Math.PI * (3 - Math.sqrt(5)), seeds = Array.from({ length: N }, (_, i) => { const y = 1 - (i + .5) / N * 2, q = Math.sqrt(1 - y * y), b = i * G + r.in(-.03, .03); return [Math.sin(b) * q, y + r.in(-.012, .012), Math.cos(b) * q, r.in(-.20, .22), r.in(.75, 1.2)]; }), size = Math.sqrt(4 * Math.PI / N) * .62, reach = Math.ceil(Math.sqrt(N) * 1.5), us = run(-180, 180, 220), vs = run(0, 1, 54), shades = [];
       const curl = (a, p) => { const u = way(a, p), mid = Math.round((1 - u.y) / 2 * N); let near = 9, best = seeds[0]; for (let i = Math.max(0, mid - reach); i < Math.min(N, mid + reach); i++) { const s = seeds[i], d = (s[0] - u.x) ** 2 + (s[1] - u.y) ** 2 + (s[2] - u.z) ** 2; if (d < near) { near = d; best = s; } } const k = Math.max(0, 1 - near / (size * size)); return [k * best[4], best[3], near]; };
-      M.add(SHAPE.outward(SHAPE.drape((a, t) => { const p = lerp(st.line(a), 90, t), [k, own] = curl(a, p); shades.push(.14 + .46 * k + own); return S(a, p, .0010 + st.full(a, p) * (1 + .22 * noise3(Math.sin(a * rad) * 4, p * .06, Math.cos(a * rad) * 4)) * smooth(-.03, .34, t) * smooth(0, .02, t) + .0058 * k * smooth(0, .03, t)); }, us, vs, true), 0, 0, 0), O, (x, y, z, i) => tone(shades[i]), { gloss, skin: B.head }); return null;
+      M.add(SHAPE.outward(SHAPE.drape((a, t) => { const p = lerp(st.line(a), 90, t), [k, own] = curl(a, p); shades.push(.14 + .46 * k + own); return S(a, p, .0010 + st.full(a, p) * (1 + .22 * noise3(Math.sin(a * rad) * 4, p * .06, Math.cos(a * rad) * 4)) * smooth(-.03, .34, t) * smooth(0, .02, t) + (st.bump || .0058) * k * smooth(0, .03, t)); }, us, vs, true), 0, 0, 0), O, (x, y, z, i) => tone(shades[i]), { gloss, skin: B.head }); return null;
     }
     M.add(SHAPE.outward(SHAPE.drape((a, t) => { const p = lerp(st.line(a), 90, t); return S(a, p, .0010 + press(a, p, st.full(a, p) * .52) * smooth(0, .22, t)); }, run(-180, 180, 72), [0, .03, .07, .12, .18, .26, .36, .48, .62, .78, .9, 1], true), 0, 0, 0), O, (x, y, z) => tone((st.base ?? .2) + .10 * Math.sin(Math.atan2(x, z - J.skull.z) * 34 + y * 40)), { gloss: gloss * .5, skin: B.head });
     const RIDGES = Array.from({ length: 7 }, (_, j) => j === 6 ? [0, -.45] : [Math.cos(j / 5 * Math.PI), Math.sin(j / 5 * Math.PI) * (j % 2 ? 1.06 : .86)]), PLAIN = [[1, 0], [0, 1], [-1, 0]];

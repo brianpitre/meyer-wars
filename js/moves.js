@@ -18,5 +18,7 @@ const Moves = (() => {
   const fly = (t, k = 0) => { const b = wave(t, 2.3), to = (a, c) => a.lerp(c, k); return { gun: low(), left: { at: to(V3(.440, 1.130 + .03 * b, .120), V3(.150, 2.005, .070)), up: to(V3(-.2, .4, 1), V3(-1, 0, .25)), along: to(V3(.5, -.7, .35), V3(-.04, 1, .08)), pole: to(V3(.6, 0, -1), V3(1, .1, -.6)), shape: k > .45 ? 'fist' : 'easy' }, hip: [0, .020 + .012 * b, 0], feet: [[-.088 + .02 * k, -.13 + .05 * k + .03 * b], [.088 - .02 * k, .07 - .13 * k - .03 * b]], lift: .09 - .15 * k, toe: [.80 + .25 * k, .80 + .25 * k], nod: -1.05 * k, turn: .06 * wave(t, .9) * (1 - k), bend: -.06 * k }; };
   const WIN = { Ethan: win.pump, Eli: win.cool, Evan: win.thumb }, LOSE = { Ethan: lose.scuff, Eli: lose.shake, Evan: lose.slump };
   const won = name => WIN[name] || win.pump, lost = name => LOSE[name] || lose.slump;
-  return { hang, loose, round, win, lose, fly, won, lost };
+  const sulk = (seat, tall) => t => { const b = Math.sin(t * .9), k = seat / tall - .486, fist = s => ({ at: V3(s * .046, .936 + k * .75 + .002 * b, .428 + k * .5), up: V3(-s * .30, .12, -1), along: V3(-s * .30, 1, -.06), pole: V3(s * .42, -1, .02), shape: 'fist' }); return { left: fist(1), right: fist(-1), hip: [0, seat / tall - .773, 0], feet: [[-.150, .40], [.165, .37]], lift: .050 + k * .8, toe: [.42 + k * 4, .42 + k * 4], bend: 1.17 + k * 2.4 + .008 * b, nod: .11 + .01 * b }; };
+  const idle = t => ({ left: hang(1, .012 * Math.sin(t * .8)), right: hang(-1, .012 * Math.sin(t * .8 + 2)), feet: [[-.105, -.03], [.110, .05]] });
+  return { hang, loose, round, win, lose, fly, won, lost, sulk, idle };
 })();

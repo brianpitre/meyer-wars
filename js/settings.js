@@ -1,6 +1,7 @@
 const SETTINGS = {
   title: 'Meyer Wars',
   hitsToLose: 3,
+  hitChoices: [1, 3, 5, 7],
   safeSeconds: 2,
   freeForAll: false,
   hiddenGuns: 4,
@@ -16,10 +17,11 @@ const HORDE = {
   powerLasts: { speed: 12, strength: 12, ghost: 10, endless: 10 },
   spray: { reach: 4.5, lasts: 11, scare: 4, most: 1 },
   levels: {
-    easy:   { dogs: 5, bite: .7,  every: 3.4, boss: 55,  pits: 22, piles: 7,  stuck: 2.0 },
-    medium: { dogs: 7, bite: 1,   every: 2.6, boss: 80,  pits: 16, piles: 10, stuck: 2.6 },
-    hard:   { dogs: 9, bite: 1.3, every: 1.9, boss: 110, pits: 11, piles: 13, stuck: 3.2 },
+    easy:   { dogs: 5, bite: .7,  every: 3.4, boss: 55,  last: 50,  pits: 22, piles: 7,  stuck: 2.0, webbed: 1.3 },
+    medium: { dogs: 7, bite: 1,   every: 2.6, boss: 80,  last: 90,  pits: 16, piles: 10, stuck: 2.6, webbed: 1.7 },
+    hard:   { dogs: 9, bite: 1.3, every: 1.9, boss: 110, last: 120, pits: 11, piles: 13, stuck: 3.2, webbed: 2.1 },
   },
+  breather: { long: 8.5, heal: 50 },
   together: { more: [2, 4], sooner: [1.45, 1.9], tough: [2, 3], down: { easy: 10, medium: 16, hard: 24 }, help: 6, up: 50 },
 };
 const BREEDS = {
@@ -39,8 +41,10 @@ const DINOS = {
   shepherd:  { kind: 4, name: 'Stegosaurus',      voice: 'stegosaurus', tint: '#E8C27A', hits: 4,  bite: 10, speed: 6.3, share: 1.5 },
   dane:      { kind: 5, name: 'Triceratops',      voice: 'triceratops', tint: '#F4F1EA', hits: 6,  bite: 14, speed: 6.0, share: 1,   only: 2 },
   chihuahua: { kind: 6, name: 'Super Mini Rex',   voice: 'rex',         tint: '#FF7A6B', hits: 10, bite: 12, speed: 6.8, share: 0,   only: 1 },
+  spiderling: { kind: 1, name: 'Spiderling',      voice: 'spiderling',  tint: '#D9B48A', hits: 1,  bite: 4,  speed: 5.6, share: 0,   many: 4, web: true },
 };
 const GUS = { kind: 7, name: 'Gus', voice: 'gus', tint: '#FF9A5C', big: 11, wind: 1.05, charge: 22, wave: 14, stomp: 18 };
+const ITSY = { kind: 0, name: 'Itsy', voice: 'itsy', tint: '#FFA04D', big: 21, wind: .95, charge: 13, slam: 15, drop: 18, sit: 12 };
 const MARLEY = { kind: 7, name: 'Marley', tint: '#C9B79C', big: 6, charge: 22, wave: 14, stomp: 18 };
 const RANK = { easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Night' };
 const onRank = name => (name === RANK.expert ? 'at ' : 'on ') + name;
@@ -146,6 +150,121 @@ const NEIGHBORS = [
       face: { wide: 1.06, long: 1.0, jaw: .95, chin: .45, cheeks: .75, bones: .3, brow: 1.2, nose: 1.14, noseWide: 1.32, tip: .85, ears: 1.10, neck: 1.24 },
       eye: { w: 7.4, up: 2.8, down: 2.3, tilt: .1 }, brow: { y: 8.5, thick: 3.3, arch: .9, tilt: -.5, soft: .25, color: '#3E2716' }, mouth: { w: 18, y: 31.2, up: 3.2, open: 5.6, teeth: 4.0, full: .95 }, age: { cheeks: .34, fold: .40, crow: .2, full: true, mustache: 1.0 },
       wear: { kind: 'tee', color: '#5F7D48', collar: '#66854E', print: 'buttons', ink: '#2F4224' }, pants: { color: '#3B5474', fade: '#7C95B2' }, shoes: { kind: 'boots', color: '#7A4A20', toe: '#663C19', sole: '#2A2019', laces: '#E3D3AC' },
+    } },
+];
+const CRUISE = { chances: 3, grace: 2.5, near: 1.7 };
+const PASSENGERS = [
+  { name: 'Skip', job: ', the captain', tint: '#F4EBD2', high: .85, tall: 1.03, build: .62, broad: 1.04, few: true, hands: [['grip', 'open', 'rest'], ['grip', 'open', 'rest']],
+    look: {
+      skin: '#DCA083', eyes: '#4E7590', lips: '#B0685A',
+      hair: { style: 'neat', color: '#E9E9E6', dark: '#A9ABAE', light: '#FFFFFF', gloss: .24 }, hat: { kind: 'peaked', color: '#F7F5EE' },
+      face: { wide: 1.03, long: 1.02, jaw: .70, chin: .45, cheeks: .55, bones: .45, brow: 1.1, nose: 1.14, noseWide: 1.18, tip: .7, ears: 1.10, neck: 1.10 },
+      eye: { w: 7.4, up: 2.8, down: 2.3, tilt: .2 }, brow: { y: 8.6, thick: 3.2, arch: 1.0, tilt: -.4, soft: .4, color: '#D5D6D6' }, mouth: { w: 18, y: 31.4, up: 3.1, open: 5.2, teeth: 4.0, full: .85 }, age: { cheeks: .36, fold: .55, crow: .7, forehead: .35, full: true, mustache: 1.05 },
+      wear: { kind: 'sweater', color: '#F6F4EC', print: 'captain', blouse: '#FFFFFF', rib: -.04, rings: { color: '#E4B33A', many: 4 }, boards: { color: '#15171C', bars: '#E4B33A' } }, pants: { color: '#F1EFE6', fade: '#FFFFFF' }, shoes: { color: '#F4F2EA', toe: '#ECE9DF', stripe: '#E2DED2', sole: '#F7F5EE', base: '#D8D3C4', laces: '#FFFFFF' },
+    } },
+  { name: 'Marina', job: ' from the front desk', tint: '#8FD3E8', high: 1.3, tall: .95, build: .20, broad: .95, hands: [['open', 'rest', 'easy'], ['rest', 'open', 'easy']],
+    look: {
+      skin: '#C58F6C', eyes: '#4A2F1C', lips: '#B9504C', earring: '#F0D48A',
+      hair: { style: 'swept', knot: [180, 74], color: '#3A2417', dark: '#1C100A', light: '#6A452C', gloss: .5 },
+      face: { wide: .965, long: .99, jaw: .30, chin: .36, cheeks: .34, bones: .5, brow: .4, nose: .88, noseWide: .96, tip: .4, ears: .9, neck: .82 },
+      eye: { w: 8.5, up: 3.5, down: 2.6, tilt: .8, lash: 1.9 }, brow: { y: 10.0, thick: 2.1, arch: 1.9, soft: .5, color: '#2A190F' }, mouth: { w: 18, y: 31.0, up: 3.3, open: 5.6, teeth: 4.5, full: 1.3 }, age: { cheeks: .30, fold: .26 },
+      wear: { kind: 'sweater', color: '#22406B', sleeves: '#F8F6F0', print: 'vest', blouse: '#FBFAF4', tie: '#E4B33A', badge: 'MARINA' }, pants: { color: '#1E2A40', fade: '#2C3B57' }, shoes: { color: '#1B1D23', toe: '#1B1D23', stripe: '#2C3038', sole: '#26282E', base: '#15161A', laces: '#1B1D23' },
+    } },
+  { name: 'Finn', job: ' from the juice bar', tint: '#FFB35C', high: 1, tall: 1.035, build: .30, few: true, holds: 'shaker', hand: 'right', hands: [['cup', 'rest'], ['open', 'rest', 'cup']],
+    look: {
+      skin: '#8A5A41', eyes: '#3A2416', lips: '#9C564C',
+      hair: { style: 'curls', color: '#241812', dark: '#100A07', light: '#4A3426', gloss: .22 },
+      face: { wide: .985, long: 1.03, jaw: .56, chin: .50, cheeks: .18, bones: .65, brow: .8, nose: 1.0, noseWide: 1.14, tip: .5, ears: 1.0, neck: 1.0 },
+      eye: { w: 8.1, up: 3.1, down: 2.4, tilt: .5 }, brow: { y: 9.0, thick: 2.7, arch: 1.4, soft: .3, color: '#1A100B' }, mouth: { w: 20.5, y: 31.4, up: 3.6, open: 6.0, teeth: 4.9, full: 1.15 }, age: { cheeks: .14, blush: '#A8503A', fold: .34, chin: .5, stache: .4 },
+      wear: { kind: 'tee', color: '#157F84', collar: '#1B8C90', print: 'aloha', blooms: ['#FFE9B8', '#F59B4A'], heart: '#E06A3A', leaf: '#0E5F63', seed: 11 }, pants: { kind: 'shorts', color: '#E8DCC0' }, shoes: { color: '#F2F1EA', toe: '#E6E2D6', stripe: '#157F84', sole: '#F7F5EE', base: '#157F84', laces: '#FFFFFF', socks: '#F4F4F0' },
+    } },
+  { name: 'Misty', job: ', the pianist', tint: '#C9A6F2', high: 1.25, tall: .975, build: .32, broad: .97, hands: [['easy', 'rest', 'open'], ['easy', 'rest', 'open']],
+    look: {
+      skin: '#F0C9AE', eyes: '#55806C', lips: '#B8484F', glasses: '#3A2E4A',
+      hair: { style: 'bob', color: '#8E3F22', dark: '#4E1E0E', light: '#C96A3C', gloss: .52 },
+      face: { wide: .975, long: 1.0, jaw: .36, chin: .40, cheeks: .40, bones: .45, brow: .45, nose: .92, noseWide: .92, tip: .35, ears: .9, neck: .84 },
+      eye: { w: 8.1, up: 3.3, down: 2.5, tilt: .5, lash: 1.6 }, brow: { y: 9.8, thick: 1.9, arch: 1.7, soft: .6, color: '#6E3018' }, mouth: { w: 17.5, y: 31.2, up: 3.0, open: 5.2, teeth: 4.2, full: 1.15 }, age: { cheeks: .32, fold: .36, crow: .22, freckles: .5 },
+      wear: { kind: 'sweater', color: '#4A2E6E', rib: -.16, print: 'shell', ink: '#D9C6F4' }, pants: { color: '#23222C', fade: '#33313F' }, shoes: { color: '#1B1A20', toe: '#1B1A20', stripe: '#3A3346', sole: '#26242C', base: '#15141A', laces: '#1B1A20' },
+    } },
+  { name: 'Wade', tint: '#9ED8F0', high: .9, tall: 1.0, build: .95, broad: 1.07, hands: [['open', 'rest'], ['open', 'rest']],
+    look: {
+      skin: '#E9AC90', eyes: '#5B7FA0', lips: '#BC6A5E',
+      hair: { style: 'neat', color: '#8A6A3E', dark: '#4F3A1E', light: '#BE9A64', gloss: .4 },
+      face: { wide: 1.06, long: .99, jaw: .88, chin: .40, cheeks: .85, bones: .25, brow: .9, nose: 1.06, noseWide: 1.26, tip: .8, ears: 1.08, neck: 1.20 },
+      eye: { w: 7.3, up: 2.7, down: 2.3, tilt: .2 }, brow: { y: 8.8, thick: 2.6, arch: 1.2, soft: .5, color: '#7A5A30' }, mouth: { w: 19, y: 31.2, up: 3.4, open: 5.6, teeth: 4.2, full: .9 }, age: { cheeks: .46, fold: .45, crow: .4, mustache: .9 },
+      wear: { kind: 'tee', color: '#F3EFE4', stripes: { color: '#2E5E9A', every: .052, wide: .026, from: 1.398, to: .89 } }, pants: { kind: 'shorts', color: '#2E5E9A' }, shoes: { kind: 'flipFlops', color: '#26455F', base: '#8FC3D6', strap: '#F0B64A' },
+    } },
+  { name: 'Pearl', tint: '#F7C6D6', high: 1.2, tall: .915, build: .40, broad: .97, few: true, holds: 'mug', hand: 'right', hands: [['cup', 'rest'], ['rest', 'open', 'easy']],
+    look: {
+      skin: '#E8BDA4', eyes: '#4A6C86', lips: '#C0605E', glasses: '#B58A3C', earring: '#F7F3EA',
+      hair: { style: 'curls', color: '#F0F0EE', dark: '#B9BBC0', light: '#FFFFFF', gloss: .28 },
+      face: { wide: .99, long: .95, jaw: .34, chin: .28, cheeks: .62, bones: .35, brow: .45, nose: .96, noseWide: 1.02, tip: .55, ears: .98, neck: .86 },
+      eye: { w: 7.6, up: 3.0, down: 2.4, tilt: .1, lash: 1.4 }, brow: { y: 9.8, thick: 1.5, arch: 1.9, soft: .8, color: '#C9C9CB' }, mouth: { w: 16.5, y: 31.2, up: 3.0, open: 4.8, teeth: 3.8, full: 1.0 }, age: { cheeks: .46, fold: .72, crow: .7, forehead: .35 },
+      wear: { kind: 'sweater', color: '#B493CC', print: 'cardigan', blouse: '#FBF3EE' }, pants: { color: '#ECE6DA', fade: '#FFFFFF' }, shoes: { color: '#F4F0E8', toe: '#EAE4D8', stripe: '#B493CC', sole: '#F7F5EE', base: '#D8D0C2', laces: '#FFFFFF' },
+    } },
+  { name: 'Gil', tint: '#B9D08A', high: .85, tall: .985, build: .48, few: true, holds: 'mug', hand: 'left', hands: [['rest', 'open', 'easy'], ['cup', 'rest']],
+    look: {
+      skin: '#C98F6E', eyes: '#3E2C1E', lips: '#A35E50', glasses: '#4A4E54',
+      hair: { style: 'neat', color: '#C9CBCC', dark: '#85888C', light: '#F2F2F2', gloss: .24 }, hat: { kind: 'cap', color: '#2F4A5E', front: '#2F4A5E', badge: '#E8DFC8' },
+      face: { wide: 1.0, long: 1.05, jaw: .55, chin: .46, cheeks: .36, bones: .5, brow: 1.2, nose: 1.22, noseWide: 1.14, tip: .78, ears: 1.22, earsOut: .7, neck: .96 },
+      eye: { w: 7.1, up: 2.5, down: 2.2, tilt: .4 }, brow: { y: 8.7, thick: 3.1, arch: .9, tilt: -.4, soft: .35, color: '#B9BABB' }, mouth: { w: 18, y: 32.0, up: 2.7, open: 4.8, teeth: 3.8, full: .8 }, age: { cheeks: .34, fold: .82, crow: .8, forehead: .55 },
+      wear: { kind: 'sweater', color: '#7E8F5C', print: 'anchor', small: true, ink: '#F1E7CC', rib: -.14 }, pants: { color: '#6E6450', fade: '#8C8168' }, shoes: { color: '#7A5836', toe: '#6A4B2D', stripe: '#8E6B45', sole: '#EFE7D4', base: '#4A3520', laces: '#EFE2C4' },
+    } },
+  { name: 'Sandy', tint: '#F8DC8C', high: 1.3, tall: .965, build: .20, broad: .95, few: true, holds: 'book', hand: 'left', hands: [['open', 'rest', 'easy'], ['tray', 'rest']],
+    look: {
+      skin: '#DDA27C', eyes: '#4F8AA0', lips: '#C9675E',
+      hair: { style: 'swept', knot: [180, 62], color: '#D8B36A', dark: '#96743C', light: '#F6E2AE', gloss: .42 },
+      face: { wide: .96, long: .99, jaw: .32, chin: .38, cheeks: .26, bones: .5, brow: .4, nose: .86, noseWide: .90, tip: .35, ears: .9, neck: .82 },
+      eye: { w: 8.3, up: 3.4, down: 2.6, tilt: .6, lash: 1.8 }, brow: { y: 10.0, thick: 1.8, arch: 1.9, soft: .6, color: '#A5803F' }, mouth: { w: 18, y: 31.0, up: 3.2, open: 5.4, teeth: 4.4, full: 1.2 }, age: { cheeks: .40, fold: .24, freckles: .7 },
+      wear: { kind: 'tee', color: '#F08A5B', print: 'shell', ink: '#FFF1DC' }, pants: { kind: 'shorts', color: '#F4EFE2' }, shoes: { kind: 'flipFlops', color: '#C46A3E', base: '#F4E2C0', strap: '#F08A5B' },
+    } },
+  { name: 'Brooke', tint: '#7CF0C4', high: 1.35, pace: 2.55, tall: .985, build: .12, broad: .95, few: true, holds: 'bottle', hand: 'right',
+    look: {
+      skin: '#5E3B2C', eyes: '#2A1910', lips: '#8E443E',
+      hair: { style: 'swept', knot: [180, 62], tail: true, tie: '#F7A84A', color: '#1A120F', dark: '#0B0706', light: '#3A2A22', gloss: .36 },
+      face: { wide: .955, long: 1.0, jaw: .34, chin: .42, cheeks: .14, bones: .62, brow: .4, nose: .90, noseWide: 1.10, tip: .4, ears: .9, neck: .84 },
+      eye: { w: 8.4, up: 3.5, down: 2.6, tilt: .7, lash: 1.9 }, brow: { y: 9.8, thick: 2.0, arch: 1.9, soft: .4, color: '#120B08' }, mouth: { w: 18.5, y: 31.2, up: 3.4, open: 5.8, teeth: 4.7, full: 1.45 }, age: { cheeks: .12, blush: '#A04838', fold: .20 },
+      wear: { kind: 'tee', color: '#1FA88C', print: 'runner', ink: '#0B4A40' }, pants: { kind: 'shorts', color: '#25303C' }, shoes: { color: '#F7F7F2', toe: '#F7A84A', stripe: '#1FA88C', sole: '#FFFFFF', base: '#F7A84A', laces: '#1FA88C', socks: '#FFFFFF' },
+    } },
+  { name: 'Ray', tint: '#FFD23F', high: .95, tall: 1.015, build: .80, broad: 1.04, few: true, holds: 'camera', hand: 'right', hands: [['cup', 'rest'], ['rest', 'open', 'easy']],
+    look: {
+      skin: '#EFAF94', eyes: '#6A7F4E', lips: '#C0675A',
+      hair: { style: 'neat', color: '#A85A2C', dark: '#6A3416', light: '#D98A52', gloss: .28 }, hat: { kind: 'bucket', color: '#E9DDBF', band: '#C9673A' },
+      face: { wide: 1.04, long: 1.0, jaw: .74, chin: .40, cheeks: .70, bones: .3, brow: .9, nose: 1.14, noseWide: 1.22, tip: .9, ears: 1.10, earsOut: .5, neck: 1.10 },
+      eye: { w: 7.6, up: 3.0, down: 2.4, tilt: .1 }, brow: { y: 9.2, thick: 2.4, arch: 1.3, soft: .5, color: '#9A5228' }, mouth: { w: 20, y: 31.2, up: 3.5, open: 5.8, teeth: 4.4, full: .9 }, age: { cheeks: .62, blush: '#E8472F', fold: .46, crow: .4, freckles: .5 },
+      wear: { kind: 'tee', color: '#C9452F', collar: '#D2503A', print: 'aloha', blooms: ['#FFF3DC', '#FFD36B'], heart: '#E86A2E', leaf: '#8E2A1E', seed: 29 }, pants: { kind: 'shorts', color: '#B8A27A' }, shoes: { kind: 'flipFlops', color: '#4A3424', base: '#C9A274', strap: '#3A2A1E' },
+    } },
+  { name: 'Shelly', tint: '#FF9FB6', high: 1.25, tall: .94, build: .55, broad: 1.0, few: true, holds: 'glass', hand: 'left', hands: [['rest', 'open', 'easy'], ['cup', 'rest']],
+    look: {
+      skin: '#B97F5C', eyes: '#3A2314', lips: '#B8474C', earring: '#F7A84A',
+      hair: { style: 'bob', color: '#3A2A22', dark: '#1A110C', light: '#6E5444', gloss: .42 }, hat: { kind: 'straw', color: '#E9CF92', band: '#D9486A' },
+      face: { wide: 1.01, long: .97, jaw: .42, chin: .32, cheeks: .62, bones: .35, brow: .4, nose: .96, noseWide: 1.10, tip: .6, ears: .95, neck: .92 },
+      eye: { w: 7.9, up: 3.2, down: 2.5, tilt: .4, lash: 1.6 }, brow: { y: 9.8, thick: 1.9, arch: 1.9, soft: .5, color: '#2A1B13' }, mouth: { w: 18.5, y: 31.2, up: 3.4, open: 5.4, teeth: 4.3, full: 1.2 }, age: { cheeks: .36, fold: .48, crow: .42 },
+      wear: { kind: 'tee', color: '#F6E9D2', print: 'aloha', blooms: ['#E85F86', '#F7A14E', '#F7C9D6'], heart: '#A8244A', leaf: '#6FA886', seed: 41, ink: '#B89A6A' }, pants: { color: '#3E7C88', fade: '#6FA3AC' }, shoes: { kind: 'flipFlops', color: '#8A3A4E', base: '#F4D9C4', strap: '#E85F86' },
+    } },
+  { name: 'Coral', tint: '#FF8F70', high: 1.4, tall: .955, build: .28, broad: .97, few: true, holds: 'phone', hand: 'right', hands: [['tray', 'open', 'fist', 'rest'], ['rest', 'open', 'fist']],
+    look: {
+      skin: '#A56B4C', eyes: '#3A2012', lips: '#C0443E', earring: '#F7C64A',
+      hair: { style: 'halo', color: '#4A2413', dark: '#1E0C05', light: '#8A4C2C', gloss: .30 },
+      face: { wide: .98, long: .97, jaw: .34, chin: .36, cheeks: .44, bones: .45, brow: .4, nose: .90, noseWide: 1.06, tip: .45, ears: .9, neck: .84 },
+      eye: { w: 8.6, up: 3.7, down: 2.7, tilt: .7, lash: 2.0 }, brow: { y: 10.0, thick: 2.1, arch: 2.0, soft: .4, color: '#2C140A' }, mouth: { w: 19, y: 31.0, up: 3.6, open: 6.0, teeth: 4.8, full: 1.4 }, age: { cheeks: .24, blush: '#C24A34', fold: .22 },
+      wear: { color: '#E8604A', print: 'sail', ink: '#3A1E2A', seam: -.24, rib: -.12 }, pants: { color: '#3B5474', fade: '#8FA8C4' }, shoes: { color: '#F7F3E8', toe: '#F7F3E8', stripe: '#E8604A', sole: '#FFFFFF', base: '#E8604A', laces: '#F7C64A' },
+    } },
+  { name: 'Cliff', job: ', the steward', tint: '#A8C4F0', high: .95, tall: 1.07, build: .25, holds: 'tray', hand: 'left', hands: [['rest', 'open', 'easy'], ['tray', 'rest']],
+    look: {
+      skin: '#EDBE9C', eyes: '#4A5F7A', lips: '#B4665C',
+      hair: { style: 'parted', color: '#3A2C26', dark: '#17100D', light: '#5E4A40', gloss: .40 },
+      face: { wide: .955, long: 1.09, jaw: .46, chin: .56, cheeks: .08, bones: .62, brow: .8, nose: 1.16, noseWide: .92, tip: .3, ears: 1.12, earsOut: .6, neck: .94 },
+      eye: { w: 7.6, up: 2.8, down: 2.3, tilt: .3 }, brow: { y: 8.9, thick: 2.2, arch: 1.5, soft: .3, color: '#1C181A' }, mouth: { w: 18, y: 31.8, up: 2.6, open: 5.0, teeth: 4.0, full: .8 }, age: { cheeks: .22, fold: .40, forehead: .12 },
+      wear: { kind: 'sweater', color: '#22406B', sleeves: '#F8F6F0', print: 'vest', blouse: '#FBFAF4', tie: '#16181E', badge: 'CLIFF' }, pants: { color: '#1E2026', fade: '#2C2F37' }, shoes: { color: '#15161A', toe: '#15161A', stripe: '#23252B', sole: '#1E2026', base: '#101114', laces: '#15161A' },
+    } },
+  { name: 'Kai', tint: '#8CF28C', high: 1.1, tall: 1.045, build: .22, hands: [['rest', 'open', 'fist'], ['rest', 'fist', 'open']],
+    look: {
+      skin: '#B57A52', eyes: '#33200F', lips: '#A85A4C',
+      hair: { style: 'shaggy', color: '#2A1C14', dark: '#120A06', light: '#6A4A30', gloss: .36 },
+      face: { wide: .97, long: 1.04, jaw: .58, chin: .52, cheeks: .08, bones: .68, brow: .8, nose: .98, noseWide: 1.06, tip: .45, ears: 1.0, neck: 1.0 },
+      eye: { w: 7.9, up: 2.9, down: 2.3, tilt: .8 }, brow: { y: 8.9, thick: 2.7, arch: 1.3, soft: .3, color: '#1C110B' }, mouth: { w: 19.5, y: 31.4, up: 3.2, open: 5.8, teeth: 4.6, full: 1.1 }, age: { cheeks: .18, fold: .28 },
+      wear: { kind: 'tee', color: '#F2D15C', print: 'sail', ink: '#2F4F6E', sun: '#EE7A3E' }, pants: { kind: 'shorts', color: '#2F6E8C' }, shoes: { kind: 'flipFlops', color: '#1F3A4A', base: '#E8D2A4', strap: '#EE7A3E' },
     } },
 ];
 const GUNS = {

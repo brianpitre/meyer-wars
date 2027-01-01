@@ -38,14 +38,15 @@ class Brain extends Route {
     if (!best || !this.goTo(best, 'cover')) return false; this.hideFor = .5 + Math.random() * 1.4 * (1.3 - this.lv.dodge * .5); return true;
   }
   wander() {
+    const here = () => ({ x: 0, y: Here.DECKS ? someFloor(0, 0, Math.random) : 0, z: 0 });
     const me = this.me, g = this.game, foe = this.foes()[0], b = me.body, star = Gifts.forBrain(this); if (star && this.goTo({ x: star.x, y: star.y, z: star.z }, 'fetch')) { star.claimed = this; this.fetching = star; return; }
     if (me.held === 'rookie' && !(me.special && me.paint > 0)) {
       let best = null, bd = 15 + this.lv.see * .35; for (const h of g.hidden) { if (h.gone || h.claimed && h.claimed !== this) continue; const d = Math.hypot(h.x - b.x, h.z - b.z); if (d < bd && Math.random() < .7) { bd = d; best = h; } }
       if (best && this.goTo({ x: best.x, y: best.y, z: best.z }, 'fetch')) { best.claimed = this; this.fetching = best; return; }
     }
     const pull = clamp(this.lv.hunt * .5 + this.bored / 90 * (.6 + this.lv.hunt)), other = g.fighters.find(f => f.brain && f !== me && f !== foe && !f.out); let p = null;
-    if (foe && Math.random() < pull) p = Paths.around(foe.body, 5 + 14 * (1 - clamp(this.bored / 45)), 24 - 12 * clamp(this.bored / 45)); if (!p) { const s = Math.random() < .5 ? pick(Here.SPOTS) : null; p = s ? { x: s[1], y: s[2] ?? Here.ground(s[1], s[3]), z: s[3] } : Paths.around({ x: 0, y: 0, z: 0 }, 6, Here.ROAM); }
-    if (p && other && Math.hypot(p.x - other.body.x, p.z - other.body.z) < 8) p = Paths.around({ x: 0, y: 0, z: 0 }, 6, Here.ROAM) || p; if (p) this.goTo(p, 'roam');
+    if (foe && Math.random() < pull) p = Paths.around(foe.body, 5 + 14 * (1 - clamp(this.bored / 45)), 24 - 12 * clamp(this.bored / 45)); if (!p) { const s = Math.random() < .5 ? pick(Here.SPOTS) : null; p = s ? { x: s[1], y: s[2] ?? Here.ground(s[1], s[3]), z: s[3] } : Paths.around(here(), 6, Here.ROAM); }
+    if (p && other && Math.hypot(p.x - other.body.x, p.z - other.body.z) < 8) p = Paths.around(here(), 6, Here.ROAM) || p; if (p) this.goTo(p, 'roam');
   }
   think(dt) {
     const me = this.me, b = me.body, w = this.want, lv = this.lv, game = this.game; this.t += dt; w.x = w.z = 0; w.speed = 0; w.jump = w.fire = false; w.duck = false; this.bored += dt; this.rest -= dt; this.sideFor -= dt; this.duck -= dt; this.quiet = Math.max(0, (this.quiet || 0) - dt);
@@ -99,7 +100,8 @@ class Brain extends Route {
   clearShot() {
     const e = this.me.see(), d = this.me.look, far = this.target ? this.target.middle(Brain.a).distanceTo(e) : 20, h = Touch.ray(e.x, e.y, e.z, d.x, d.y, d.z, far); if (h && h.t < Math.min(far * .55, 5)) return false;
     for (const f of this.game.fighters) if (f !== this.me && f !== this.target && !f.gone && !f.out && f.struck(e, d, far, .15)) return false;
-    if (Camp.on) { if (Camp.man.struck(e, d, far + 14, .40)) return false; if (this.me.held === 'coconut' && this.target) { const m = Camp.man.middle(), t = this.target.middle(Brain.a); if (Math.hypot(m.x - t.x, m.z - t.z) < GUNS.coconut.splash + 1.6) return false; } } return true;
+    if (Camp.on) { if (Camp.man.struck(e, d, far + 14, .40)) return false; if (this.me.held === 'coconut' && this.target) { const m = Camp.man.middle(), t = this.target.middle(Brain.a); if (Math.hypot(m.x - t.x, m.z - t.z) < GUNS.coconut.splash + 1.6) return false; } }
+    for (const p of Passengers.known) { if (p.struck(e, d, far + 14, .30)) return false; if (this.me.held === 'coconut' && this.target && Math.hypot(p.body.x - this.target.body.x, p.body.z - this.target.body.z) < CRUISE.near + 1.2 && Math.abs(p.body.y - this.target.body.y) < 2) return false; } return true;
   }
 }
 Brain.a = V3(); Brain.b = V3();

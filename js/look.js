@@ -3,10 +3,10 @@ const Look = (() => {
   const U = {
     time: { value: 0 }, exposure: { value: 1 }, sunDir: { value: SUN }, night: { value: 0 },
     sunCol: { value: V3() }, skyCol: { value: V3() }, gndCol: { value: V3() }, thin: { value: 1 },
-    fogCol: { value: V3() }, fogSun: { value: V3() }, heaven: { value: V3() }, toe: { value: V3() }, fogAmt: { value: .01 }, sunTop: { value: 1 }, land: { value: 104 },
+    fogCol: { value: V3() }, fogSun: { value: V3() }, heaven: { value: V3() }, toe: { value: V3() }, fogAmt: { value: .01 }, sunTop: { value: 1 }, land: { value: 104 }, decks: { value: V3() },
     lamps: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -99, 0, .1)) }, lampCol: { value: Array.from({ length: 8 }, () => V3(...MUSHROOM)) },
     sunMap: { value: null }, sunMat: { value: new THREE.Matrix4() }, sunStep: { value: .0009 },
-    mats: { value: null }, leaves: { value: null }, splats: { value: null }, ground: { value: null }, open: { value: null }, env: { value: null },
+    mats: { value: null }, leaves: { value: null }, splats: { value: null }, ground: { value: null }, open: { value: null }, env: { value: null }, rooms: { value: null },
     who: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, -99, 0, 0)) },
     capA: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, -99, 0, .01)) }, capB: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, -98, 0, 0)) },
     push: { value: [0, 1, 2].map(() => new THREE.Vector4(0, -99, 0, 0)) },
@@ -16,9 +16,9 @@ const Look = (() => {
   };
   const LIB =  `
     uniform float time, exposure, fogAmt, sunStep, land, night;
-    uniform vec3 sunDir, sunCol, skyCol, gndCol, fogCol, fogSun, toe;
+    uniform vec3 sunDir, sunCol, skyCol, gndCol, fogCol, fogSun, toe, decks;
     uniform highp sampler2DShadow sunMap; uniform mat4 sunMat;
-    uniform sampler2D open; uniform samplerCube env;
+    uniform sampler2D open, rooms; uniform samplerCube env;
     uniform vec4 who[4], capA[12], capB[12], lamps[8], haze, hazeHow; uniform vec3 lampCol[8];
     uniform vec4 pits[4], pitHow[4]; float pitEdge(float a, float s) { return 1. + .08 * sin(3. * a + s) + .05 * sin(5. * a + s * 2.3) + .03 * sin(8. * a + s * 4.1); }      // the ragged edge of a pothole: how far out it is in each direction
     // the cracks around a pothole: seven that run out from the middle, and a broken ring around it
@@ -84,7 +84,10 @@ const Look = (() => {
       #endif
     }
     // how open the treetops are above this spot
-    float sky(vec3 p) { return mix(texture2D(open, p.xz / land + .5).r, 1., smoothstep(5., 13., p.y)); }
+    float sky(vec3 p) {
+      vec4 o = texture2D(open, p.xz / land + .5); if (decks.x <= 0.) return mix(o.r, 1., smoothstep(5., 13., p.y));
+      return mix(mix(mix(o.r, o.g, smoothstep(decks.x - .25, decks.x - .05, p.y)), o.b, smoothstep(decks.y - .25, decks.y - .05, p.y)), 1., smoothstep(decks.z - .30, decks.z, p.y));
+    }
 
     // dog spray hanging in the air: a low dome of it. The more of it lies between you and a thing, the more of its color the thing takes: less so from inside, where you have to see out.
     // And whatever its edge touches (the street, a car, a dog) shows a band of it there, so you can see where it ends. d: which way you are looking. far: how far off the thing is
@@ -117,6 +120,7 @@ const Look = (() => {
     vec3 mirror(vec3 v, vec3 n, float blur) { vec3 c = textureLod(env, reflect(-v, n), blur).rgb; return lin(c) * 1.5; }
 
     // light something solid
+    float deck(float y) { return step(decks.x - .28, y) + step(decks.y - .28, y); }      // on the ship a lamp only lights the deck it is on, unless it reaches less than 0 far: that one shines through (it hangs above an opening)
     vec3 lit(vec3 alb, vec3 n, vec3 v, float ao, float gloss, float shine) {
       float nl = dot(n, sunDir), op = sky(vP), sh = nl > 0. ? sunlit(vP, n) * people(vP) : 0.;
       ao *= underfoot(vP);
@@ -133,8 +137,9 @@ const Look = (() => {
       c += mirror(v, n, (1. - gloss) * 6.) * shine * ao * op * (.35 + 2.6 * edge);
       float gloom = max(smoothstep(.92, .48, op), night);
       if (gloom > 0.) for (int i = 0; i < 8; i++) {                        // mushrooms glow in the dark places. At night every lamp nearby lights what is around it
-        vec3 d = lamps[i].xyz - vP; float k = max(0., 1. - dot(d, d) / (lamps[i].w * lamps[i].w)); if (k > 0.) c += alb * lampCol[i] * gloom * k * k / (1. + night * dot(d, d) * .35) * (.3 + .7 * max(dot(n, normalize(d)), 0.)) * ao;      // at night a lamp is brightest close by, and fades fast
+        vec3 d = lamps[i].xyz - vP; float k = max(0., 1. - dot(d, d) / (lamps[i].w * lamps[i].w)); if (decks.x > 0. && lamps[i].w > 0. && deck(lamps[i].y) != deck(vP.y)) k = 0.; if (k > 0.) c += alb * lampCol[i] * gloom * k * k / (1. + night * dot(d, d) * .35) * (.3 + .7 * max(dot(n, normalize(d)), 0.)) * ao;      // at night a lamp is brightest close by, and fades fast
       }
+      if (decks.x > 0. && night > 0.) { vec3 o = texture2D(rooms, vP.xz / land + .5).rgb; float f = deck(vP.y); c += alb * vec3(.34, .245, .145) * (f < .5 ? o.r : f < 1.5 ? o.g : o.b) * step(vP.y, decks.z) * smoothstep(-2.5, 0., vP.y) * night * ao; }
       return c;
     }
   `;
@@ -156,7 +161,7 @@ const Look = (() => {
       }
       return w + o * amount;
     }`;
-  const solid = (pits = false) => make( `
+  const solid = (pits = false, inside = false) => make( `
     attribute vec4 tint, info; varying vec3 vP, vN; varying vec2 vUv; varying vec4 vTint; varying vec2 vMG; flat varying float vLayer; flat varying vec2 vLit;
     void main() { vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; vN = mat3(modelMatrix) * normal; vUv = uv; vTint = vec4(tint.rgb * tint.rgb * 2., tint.a); vLayer = info.x; vMG = info.yz / 255.; vLit = vec2(info.w / 255., fract(info.w * .137)); gl_Position = projectionMatrix * viewMatrix * w; }`,
    `
@@ -177,9 +182,13 @@ const Look = (() => {
       if (m > .01) { vec2 q = vP.xz + vP.y * vec2(.7, .4); m *= smoothstep(.62 - vMG.x * .5, .80 - vMG.x * .42, soft(q * .75) * .6 + soft(q * 2.3 + 9.) * .4); }   // it grows in patches
       if (m > .01) { vec4 g = texture(mats, vec3(vP.xz * .55 + vP.y * .3, ${Paintbox.LAYER.moss}.)); m = smoothstep(.25, .62, m + (g.a - .5) * .5); alb = mix(alb, lin(g.rgb) * vec3(.95, .95, .8), m); }
       vec3 c = lit(alb, n, v, ao, vMG.y * (1. - m), .02 + vMG.y * .22 * (1. - m));
+      #ifdef INSIDE
+        if (vLit.x > .02) { float on = max(night, smoothstep(.95, .60, sky(vP))); c += (vLayer > 12.5 ? lin(t.rgb) * 1.5 : lin(t.rgb) * vTint.rgb * 2.4) * vLit.x * on; }
+      #else
       if (night > 0. && vLit.x > .02) c += mix(vec3(1., .56, .22), vec3(1., .74, .44), vLit.y) * vLit.x * vLit.x * 3.0 * (.50 + .85 * clamp(dot(alb, vec3(.3, .6, .1)) * 14., 0., 1.)) * night;      // curtains and blinds show against the light behind them
+      #endif
       gl_FragColor = vec4(show(mist(c)), 1.);
-    }`, pits ? { defines: { PITS: 1 } } : {});
+    }`, pits ? { defines: { PITS: 1 } } : inside ? { defines: { INSIDE: 1 } } : {});
   const leaf = (low, calm = false) => make(SWAY +  `
     attribute vec4 tint; attribute vec2 sway; varying vec3 vP, vN; varying vec2 vUv; varying vec4 vTint; varying float vGlow;
     void main() {
@@ -284,6 +293,7 @@ const Look = (() => {
         gl_FragColor = vec4(show(mist(lit(vC.rgb, n, v, 1., .78, .16) + vC.rgb * .10)), a);
       #endif
     }`, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, ...(marks ? { defines: { MARKS: 1 }, extra: { marks: { value: marks } } } : {}) });
+  const dabs = o => o.person ? 7 : 3;
   const toy = (o = {}) => make( `
     #include <common>
     #include <skinning_pars_vertex>
@@ -315,7 +325,7 @@ const Look = (() => {
     #ifdef SCALES
       float scaly(vec2 p) { vec2 a = vec2(1., 1.7320508), g1 = mod(p, a) - a * .5, g2 = mod(p - a * .5, a) - a * .5, g = dot(g1, g1) < dot(g2, g2) ? g1 : g2; return 1. - smoothstep(.10, .26, dot(g, g)); }
     #endif
-    uniform vec4 team; varying vec4 vTint; varying vec2 vUv; uniform vec4 marks[3]; uniform vec3 markCol[3]; uniform float rim, glow, safe; uniform vec3 rimCol; uniform sampler2D picture; uniform vec2 veil;
+    uniform vec4 team; varying vec4 vTint; varying vec2 vUv; uniform vec4 marks[DABS]; uniform vec3 markCol[DABS]; uniform float rim, glow, safe; uniform vec3 rimCol; uniform sampler2D picture; uniform vec2 veil;
     void main() {
       vec3 n = normalize(vN), v = normalize(cameraPosition - vP), alb = vTint.rgb; float gloss = vTint.a;
       #ifdef DOUBLE_SIDED
@@ -355,7 +365,7 @@ const Look = (() => {
         alb = mix(alb, team.rgb, team.a * smoothstep(8., 12.5, vSmall) * smoothstep(1.47, 1.42, vRest.y) * mix(.30, 1., smoothstep(.78, .90, vRest.y)));
       #endif
       #ifdef MARKED
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < DABS; i++) {
           if (marks[i].w <= 0.) continue;
           vec3 d = vRest - marks[i].xyz; float r = length(d) / marks[i].w; if (r > 1.7) continue; vec3 u = d / max(length(d), .001);
           float f = 1.02 - r + .20 * sin(u.x * 9. + u.y * 5. + float(i)) * sin(u.y * 8. - u.z * 6.) + .14 * sin(u.z * 13. + u.x * 11.), a = smoothstep(-.02, .05, f);
@@ -365,6 +375,9 @@ const Look = (() => {
       vec3 c = lit(alb, n, v, 1., gloss, .03 + gloss * .12);
       c += rimCol * rim * pow(1. - max(dot(n, v), 0.), 2.6) * smoothstep(-.22, -.02, dot(n, v)) * (.35 + .65 * max(n.y * .5 + .5, 0.)) * mix(1., .09 + .91 * clamp(glow * 3., 0., 1.), night);      // that soft edge is daylight: at night only what glows by itself keeps it
       c += alb * glow;
+      #ifdef SHINE                                        // eyes that throw the light back at you in the dark, the way a spider's do. (Nothing else on her is that glossy)
+        float eyeS = smoothstep(.85, .89, gloss), atS = pow(max(dot(n, v), 0.), 2.); c += SHINE * night * eyeS * (smoothstep(.008, .030, max(vTint.r, vTint.g)) * (.35 + .65 * atS) + (.05 + 1.1 * smoothstep(.92, .94, gloss) * step(gloss, .97)) * atS);      // the ring around the black of her two big eyes, and all of the small ones
+      #endif
       c += rimCol * safe * (.25 + pow(1. - max(dot(n, v), 0.), 1.6) * 1.6);
       #ifdef PERSON
         c = mix(c, c * .35 + rimCol * .55 + .12, veil.x * veil.y * .75);
@@ -375,8 +388,8 @@ const Look = (() => {
         gl_FragColor = vec4(show(mist(c)), 1.);
       #endif
     }`, {
-    extra: { marks: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 0, 0)) }, markCol: { value: [V3(), V3(), V3()] }, rim: { value: o.rim ?? .25 }, rimCol: { value: V3(...(o.rimCol || [.75, .95, .9])) }, glow: { value: o.glow || 0 }, safe: { value: 0 }, team: { value: new THREE.Vector4(0, 0, 0, 0) }, picture: { value: o.picture || null }, veil: { value: new THREE.Vector2(0, 0) }, ...o.share },
-    defines: { ...(o.person ? { PERSON: 1 } : {}), ...(o.marked ? { MARKED: 1 } : {}), ...(o.fur ? { FUR: 1 } : {}), ...(o.scales ? { SCALES: Number(o.scales).toFixed(1), BUMP: (o.bump || .0016).toFixed(5) } : {}), ...(o.picture ? { PICTURE: 1 } : {}), ...(o.filled ? { FILLED: 1 } : {}), ...(o.tinted ? { TINTED: 1 } : {}) },
+    extra: { marks: { value: Array.from({ length: dabs(o) }, () => new THREE.Vector4(0, 0, 0, 0)) }, markCol: { value: Array.from({ length: dabs(o) }, () => V3()) }, rim: { value: o.rim ?? .25 }, rimCol: { value: V3(...(o.rimCol || [.75, .95, .9])) }, glow: { value: o.glow || 0 }, safe: { value: 0 }, team: { value: new THREE.Vector4(0, 0, 0, 0) }, picture: { value: o.picture || null }, veil: { value: new THREE.Vector2(0, 0) }, ...o.share },
+    defines: { DABS: dabs(o), ...(o.person ? { PERSON: 1 } : {}), ...(o.marked ? { MARKED: 1 } : {}), ...(o.fur ? { FUR: 1 } : {}), ...(o.shine ? { SHINE: o.shine } : {}), ...(o.scales ? { SCALES: Number(o.scales).toFixed(1), BUMP: (o.bump || .0016).toFixed(5) } : {}), ...(o.picture ? { PICTURE: 1 } : {}), ...(o.filled ? { FILLED: 1 } : {}), ...(o.tinted ? { TINTED: 1 } : {}) },
     transparent: !!o.picture && !o.filled, side: o.both ? THREE.DoubleSide : THREE.FrontSide,
     ...(o.picture && !o.filled ? { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 } : {}),
   });
@@ -393,11 +406,11 @@ const Look = (() => {
     void main() { vec3 n = normalize(vN), v = normalize(cameraPosition - vP); if (dot(n, v) < 0.) n = -n; float f = pow(1. - max(dot(n, v), 0.), 3.); vec3 h = normalize(sunDir + v);
       vec3 c = mirror(v, n, .6) * (.35 + f) * 1.6 + color * base * skyCol + sunCol * pow(max(dot(n, h), 0.), 220.) * .8; gl_FragColor = vec4(show(mist(c)), clamp(base + f * .55 + dot(c, vec3(.12)), 0., .9)); }`,
   { transparent: true, depthWrite: false, side: THREE.DoubleSide, extra: { color: { value: V3(...col) }, base: { value: base } } });
-  const water = ({ clear = [.11, .19, .10], deep = [.018, .085, .070], foam = 1 } = {}) => make( `
+  const water = ({ clear = [.11, .19, .10], deep = [.018, .085, .070], foam = 1, glow = 0 } = {}) => make( `
     attribute vec3 flow; varying vec3 vP; varying vec2 vUv; varying vec3 vFlow;
     void main() { vP = position; vUv = uv; vFlow = flow; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`,
    `
-    uniform vec3 clearCol, deepCol; uniform float froth; varying vec2 vUv; varying vec3 vFlow;                   // flow: depth of water here, how fast, how foamy
+    uniform vec3 clearCol, deepCol; uniform float froth, glow; varying vec2 vUv; varying vec3 vFlow;                   // flow: depth of water here, how fast, how foamy
     float waves(vec2 q) {                                   // ripples of three sizes, all carried along by the current
       float t = time * vFlow.y; q += (vec2(soft(q * .6 - vec2(0., t * .5)), soft(q * .6 + 7. - vec2(0., t * .5))) - .5) * .9;
       return soft(q * vec2(2.1, 1.0) - vec2(0., t * 1.3)) * .42 + soft(q * vec2(4.7, 2.6) + vec2(t * .3, -t * 2.6)) * .30 + soft(q * vec2(10.5, 6.6) - vec2(t * .5, t * 5.)) * .17 + soft(q * vec2(21., 15.) + vec2(t * .8, -t * 9.)) * .08;
@@ -407,14 +420,14 @@ const Look = (() => {
       vec3 n = normalize(vec3((h - waves(q + vec2(e, 0.))) / e * .050, 1., (h - waves(q + vec2(0., e))) / e * .050)); n = normalize(mix(n, vec3(0., 1., 0.), smoothstep(8., 40., far) * .75));
       float depth = vFlow.x, op = sky(vP), sh = sunlit(vP, vec3(0., .5, 0.)) * people(vP), fr = .02 + .98 * pow(1. - max(dot(n, v), 0.), 5.);
       vec3 deep = mix(clearCol, deepCol, smoothstep(.05, .8, depth)) * (skyCol * op + sunCol * sh * .55);
-      vec3 c = deep; c = mix(c, mirror(v, n, 2.3) * .9, clamp(fr * 1.05 + .035, 0., 1.));
+      vec3 c = deep + clearCol * glow * night * (.7 + .6 * h); c = mix(c, mirror(v, n, 2.3) * .9, clamp(fr * 1.05 + .035, 0., 1.));
       vec3 hv = normalize(sunDir + v); c += sunCol * sh * pow(max(dot(n, hv), 0.), 260.) * 3.2;
       float shore = 1. - smoothstep(.0, .16, depth), lace = soft(q * vec2(5., 3.) - vec2(0., time * vFlow.y * 1.2)) * .6 + soft(q * vec2(11., 7.) - vec2(0., time * vFlow.y * 1.6)) * .4;
       float foam = smoothstep(.54, .76, lace + shore * .20 + vFlow.z * .55 - .06); foam *= clamp(shore * .75 + vFlow.z * 1.3, 0., 1.) * froth;
       c = mix(c, vec3(.80, .88, .84) * (skyCol * op * .80 + sunCol * sh * .38), foam * .72);
       float a = clamp(smoothstep(0., .65, depth) * .60 + .20 + fr * .7 + foam + smoothstep(3.2, 4.6, depth), 0., 1.) * smoothstep(-.02, .035, depth);
       gl_FragColor = vec4(show(mist(c)), a);
-    }`, { transparent: true, depthWrite: false, extra: { clearCol: { value: V3(...clear) }, deepCol: { value: V3(...deep) }, froth: { value: foam } } });
+    }`, { transparent: true, depthWrite: false, extra: { clearCol: { value: V3(...clear) }, deepCol: { value: V3(...deep) }, froth: { value: foam }, glow: { value: glow } } });
   const falls = () => make( `
     varying vec3 vP; varying vec2 vUv; void main() { vP = position; vUv = uv; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`,
    `
@@ -439,11 +452,12 @@ const Look = (() => {
       vec3 d = normalize(vP - cameraPosition); a *= .30 + .95 * pow(max(dot(d, sunDir), 0.), 2.);
       gl_FragColor = vec4(mix(vec3(1., .88, .58) * .155, vec3(.42, .60, 1.) * .034, night) * a, 1.);      // by night: thin moonbeams
     }`.replace('SUN', ''), { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
-  const heavens = () => make( `
+  const heavens = (more = {}) => make( `
     varying vec3 vP; void main() { vP = position + cameraPosition; vec4 p = projectionMatrix * viewMatrix * vec4(vP, 1.); gl_Position = p.xyww; }`,
    `
     uniform vec3 heaven; uniform float sunTop;
     #define MOON .036
+    ${more.head || ''}
     // stars: one in every few cells of the sky. None is ever smaller than a dot on the screen, so they do not flicker when you turn your head
     float star(vec3 d) {
       vec3 q = d * 64., i = floor(q); float h = h2(i.xy + i.z * 19.19); if (h < .84) return 0.;
@@ -451,7 +465,7 @@ const Look = (() => {
       return smoothstep(r, r * .25, l) * (.085 * .085) / (r * r) * (.35 + 4. * big * big) * (.8 + .2 * sin(time * (1.5 + h * 6.) + h * 50.));
     }
     void main() {
-      vec3 d = normalize(vP - cameraPosition); float s = max(dot(d, sunDir), 0.), out_ = sunCol.x / sunTop;                // out_: 1 on a clear day, 0 when the storm hides the sun
+      vec3 d = normalize(vP - cameraPosition); ${more.first || ''} float s = max(dot(d, sunDir), 0.), out_ = sunCol.x / sunTop;                // out_: 1 on a clear day, 0 when the storm hides the sun
       vec3 c = mix(fogCol * 1.15, heaven, smoothstep(-.02, .60, d.y)); c = mix(c, fogSun * 1.6, .55 * pow(s, 4.));
       if (night > 0.) {                                     // a full moon where the sun would be, and the stars
         float a = sqrt(max(2. * (1. - dot(d, sunDir)), 0.)), w = fwidth(a), disc = 1. - smoothstep(MOON - w, MOON + w, a);
@@ -461,8 +475,9 @@ const Look = (() => {
         c += vec3(.40, .52, .80) * (pow(s, 900.) * .8 + pow(s, 60.) * .09) * out_;                     // its glow in the air
         c = mix(c, vec3(1.9, 1.86, 1.70) * mix(1., .60, seas) * (.70 + .30 * limb), disc * out_);
       } else c += (vec3(6., 5., 3.2) * pow(s, 320.) + vec3(1.2, 1., .6) * pow(s, 24.)) * out_;
+      ${more.last || ''}
       gl_FragColor = vec4(show(hazed(c, d, 1e4)), 1.);
-    }`, { side: THREE.BackSide, depthWrite: false });
+    }`, { side: THREE.BackSide, depthWrite: false, extra: more.extra });
   const specks = () => make( `
     attribute vec4 tint; attribute vec2 kind; varying vec3 vP; varying vec4 vTint; varying float vKind; uniform float tall;
     void main() { vP = position; vTint = vec4(tint.rgb * tint.rgb * 2., tint.a); vKind = kind.y; vec4 m = viewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * m; gl_PointSize = clamp(kind.x * tall / max(-m.z, .05), 1., 240.); }`,
@@ -486,12 +501,12 @@ const Look = (() => {
     void main() { float r = length(vUv); if (r > 1.) discard; float q = atan(vUv.y, vUv.x), a = pow(1. - r, 1.9), ray = .62 + .38 * sin(q * 7. + time * .7) * sin(q * 4. - time * .5 + 1.) * smoothstep(.05, .45, r); gl_FragColor = vec4(color * a * ray * power, 1.); }`,
   { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, extra: { size: { value: 1 }, at: { value: V3() }, color: { value: V3(1, .9, .5) }, power: { value: .5 } } });
   const COLORS = ['sunCol', 'skyCol', 'gndCol', 'fogCol', 'fogSun', 'heaven'];
-  function day(d) { for (const k of COLORS) U[k].value.set(...d[k]); U.toe.value.set(...(d.toe || [-.002, .006, .010])); U.fogAmt.value = d.fogAmt; U.sunTop.value = d.sunCol[0]; U.land.value = d.land; U.night.value = d.night ? 1 : 0; SUN.set(...d.sun).normalize(); aim(d.span); }
+  function day(d) { for (const k of COLORS) U[k].value.set(...d[k]); U.toe.value.set(...(d.toe || [-.002, .006, .010])); U.fogAmt.value = d.fogAmt; U.sunTop.value = d.sunCol[0]; U.land.value = d.land; U.decks.value.set(...((typeof Here === 'undefined' ? null : Here)?.SHADE || [0, 0, 0])); U.night.value = d.night ? 1 : 0; SUN.set(...d.sun).normalize(); aim(d.span); }
   let lights = [];
   const glows = list => list.map(([x, y, z, r]) => ({ x, y, z, r, col: MUSHROOM })), unlit = (l, c) => { l.set(0, -99, 0, .1); c.set(0, 0, 0); };
   function lamps(list) { lights = []; U.lamps.value.forEach((l, i) => { const q = list[i], c = U.lampCol.value[i]; if (q) { l.set(q.x, q.y, q.z, q.r); c.set(...q.col); } else unlit(l, c); }); }
   function shine(eye, more = []) {
-    const all = [...lights, ...more]; for (const q of all) q.far = Math.max(0, Math.hypot(q.x - eye.x, q.y - eye.y, q.z - eye.z) - q.r); all.sort((a, b) => a.far - b.far); const edge = all.length > 8 ? all[8].far : 0;
+    const all = [...lights, ...more], { x: one, y: two } = U.decks.value, deck = y => one ? (y > one - .28) + (y > two - .28) : 0; for (const q of all) q.far = Math.max(0, Math.hypot(q.x - eye.x, q.y - eye.y, q.z - eye.z) - Math.abs(q.r)) + (q.r > 0 && deck(q.y) !== deck(eye.y) ? 9 : 0); all.sort((a, b) => a.far - b.far); const edge = all.length > 8 ? all[8].far : 0;
     U.lamps.value.forEach((l, i) => { const q = all[i], c = U.lampCol.value[i]; if (!q) return unlit(l, c); l.set(q.x, q.y, q.z, q.r); c.set(...q.col).multiplyScalar((q.k ?? 1) * (edge > 0 ? clamp((edge - q.far) / Math.max(edge * .3, 4)) : 1)); });
   }
   let sun = null; const sunCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 170);

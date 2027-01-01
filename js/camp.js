@@ -13,7 +13,7 @@ const Camp = (() => {
       this.mesh = new THREE.Mesh(g, this.material); this.mesh.matrixAutoUpdate = false; this.mesh.layers.enable(1); scene.add(this.mesh); this.uv = this.mold = null; return this;
     }
     lay(x, z, c, s, solid) {
-      const p = this.geo.attributes.position, n = this.geo.attributes.normal, A = p.array, B = n.array, P = this.P, N = this.N, g = Here.ground;
+      const p = this.geo.attributes.position, n = this.geo.attributes.normal, A = p.array, B = n.array, P = this.P, N = this.N, g = underfoot;
       for (const r of this.rows) {
         const g0 = g(x + r.at[0] * c + r.at[1] * s, z + r.at[1] * c - r.at[0] * s);
         for (let i = r.from * 3; i < r.to * 3; i += 3) { const X = x + P[i] * c + P[i + 2] * s, Y = z + P[i + 2] * c - P[i] * s; A[i] = X; A[i + 2] = Y; A[i + 1] = P[i + 1] + (r.rise && P[i + 1] < r.rise ? lerp(g(X, Y), g0, smooth(0, r.rise, P[i + 1])) : g0); B[i] = N[i] * c + N[i + 2] * s; B[i + 1] = N[i + 1]; B[i + 2] = N[i + 2] * c - N[i] * s; }
@@ -153,12 +153,13 @@ const Camp = (() => {
     person = new People.Person(CAMPER); S.add(person.group); show(false);
   }
   function show(v) { on = v; group.visible = person.group.visible = v; if (!v) { U.who.value[3].w = 0; for (let i = Touch.loose.length - 1; i >= 0; i--) if (Touch.loose[i].camp) Touch.loose.splice(i, 1); for (const o of blocks) Walk.drop(o); blocks.length = 0; Paths.close(); U.camp.value.set(0, -999, 1, 0); } }
+  const underfoot = (x, z) => Here.SITES[here]?.[3] ?? Here.ground(x, z);
   const out = (x, z) => { const c = Math.cos(turned), s = Math.sin(turned); return [x0 + x * c + z * s, z0 + z * c - x * s]; };
   function go(i, renderer) {
-    show(false); here = i; [x0, z0, turned] = Here.SITES[i]; const c = Math.cos(turned), s = Math.sin(turned), solid = {}, g = (x, z) => Here.ground(...out(x, z)); yMan = g(MAN.x, MAN.z); yGrill = g(GRILL.x, GRILL.z); yBox = g(BOX.x, BOX.z);
-    U.camp.value.set(x0, z0, c, s); U.campHigh.value = Here.ground(x0, z0); for (const h of heaps) h.lay(x0, z0, c, s, solid);
+    show(false); here = i; [x0, z0, turned] = Here.SITES[i]; const c = Math.cos(turned), s = Math.sin(turned), solid = {}, g = (x, z) => underfoot(...out(x, z)), deep = Here.DECKS ? .02 : 1; yMan = g(MAN.x, MAN.z); yGrill = g(GRILL.x, GRILL.z); yBox = g(BOX.x, BOX.z);
+    U.camp.value.set(x0, z0, c, s); U.campHigh.value = underfoot(x0, z0); for (const h of heaps) h.lay(x0, z0, c, s, solid);
     for (const [name, t] of Object.entries(solid)) { const p = Float32Array.from(t), b = new THREE.Box3().setFromArray(p), m = b.getCenter(V3()); Touch.loose.push({ camp: true, x: m.x, y: m.y, z: m.z, r: b.getSize(V3()).length() / 2 + .01, p, n: p.length / 9, kind: Paintbox.LAYER[name === 'tent' || name === 'chair' ? 'cloth' : 'metal'] }); }
-    const block = (t, w, d) => { const [X, Q] = out(t.x, t.z), y = Here.ground(X, Q); blocks.push(Walk.box(X, Q, w, d, y - 1, y + 2.6, turned + (t.ry || 0))); }, post = (t, r) => { const [X, Q] = out(t.x, t.z), y = Here.ground(X, Q); blocks.push(Walk.post(X, Q, r, y - 1, y + 2.6)); };
+    const block = (t, w, d) => { const [X, Q] = out(t.x, t.z), y = underfoot(X, Q); blocks.push(Walk.box(X, Q, w, d, y - deep, y + 2.6, turned + (t.ry || 0))); }, post = (t, r) => { const [X, Q] = out(t.x, t.z), y = underfoot(X, Q); blocks.push(Walk.post(X, Q, r, y - deep, y + 2.6)); };
     block(TENT, HW * 1.94, HD * 1.96); block(BOX, .54, .36); block(CHAIR, .54, .54); post(GRILL, .27); post(MAN, .25); Paths.close(x0, z0, 3.4);
     on = true; group.visible = person.group.visible = true; fresh(); for (let k = 0; k < 3; k++) act(.3, null, null); if (renderer) { for (const m of Here.parts.low) m.visible = true; Look.bakeSun(renderer, scene); }
   }
@@ -222,5 +223,5 @@ const Camp = (() => {
   function speak(face, sec = 0) { heeds = face || false; talk = sec; }
   const settle = () => { told = 0; job = 'rest'; jobT = 0; wait = 1.5; };
   function startle(x, z) { if (!on || told > 0) return false; const [X, Q] = out(MAN.x, MAN.z); if (Math.hypot(x - X, z - Q) > 2.4) return false; const news = scare <= 0; if (news) person.now.flinch = 1; scare = 1.6; return news; }
-  return { get SITES() { return Here.SITES; }, lately, TENT, GRILL, MAN, BOX, CHAIR, build, go, move, show, tick, act, man, shot, settle, startle, rob, speak, get robbed() { return robbed; }, out, get person() { return person; }, get here() { return here; }, get on() { return on; }, get told() { return told; }, get reach() { return reach; }, get grill() { const [x, z] = out(GRILL.x, GRILL.z); return { x, y: yGrill + GRILL.top, z }; }, get turned() { return turned; }, set job(j) { job = j; jobT = 0; }, get job() { return job; }, get jobT() { return jobT; }, heaps, steaks, arms };
+  return { get SITES() { return Here.SITES; }, lately, TENT, GRILL, MAN, BOX, CHAIR, build, go, move, show, tick, act, man, shot, settle, startle, rob, speak, underfoot, get robbed() { return robbed; }, out, get person() { return person; }, get here() { return here; }, get on() { return on; }, get told() { return told; }, get reach() { return reach; }, get grill() { const [x, z] = out(GRILL.x, GRILL.z); return { x, y: yGrill + GRILL.top, z }; }, get turned() { return turned; }, set job(j) { job = j; jobT = 0; }, get job() { return job; }, get jobT() { return jobT; }, heaps, steaks, arms };
 })();

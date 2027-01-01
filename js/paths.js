@@ -27,7 +27,7 @@ const Paths = (() => {
     }
     return null;
   }
-  const leap = y => { const v = 5.2 * lerp(1, .8, smooth(.08, .55, Here.WATER - y)); return Math.min(.95, v * v / 24 - .17); };
+  const leap = (y, x, z) => { const v = 5.2 * lerp(1, .8, smooth(.08, .55, seaAt(x, z, y) - y)); return Math.min(.95, v * v / 24 - .17); };
   function slips(ax, y, az, bx, bz) {
     let X = ax, Z = az; for (let k = Math.ceil(Math.hypot(bx - ax, bz - az) / .06 * 1.6); k > 0; k--) { const dx = bx - X, dz = bz - Z, d = Math.hypot(dx, dz); if (d < .1) return true; const s = Math.min(.06, d) / d; q.x = X + dx * s; q.z = Z + dz * s; q.y = y; Walk.push(q, R, TALL, .22); X = q.x; Z = q.z; }
     return false;
@@ -41,7 +41,7 @@ const Paths = (() => {
         q.y = y; if (Walk.push(q, R, TALL, STEP) && Math.hypot(q.x - X1, q.z - Z1) > .02 || tight(X1, y, Z1)) continue; if (Walk.ceiling(X1, Z1, y + .3) < y + TALL) continue; px.push(X1); py.push(y); pz.push(Z1);
       }
     }
-    first[N * N] = count = px.length; X = Float32Array.from(px); Y = Float32Array.from(py); Z = Float32Array.from(pz); wet = new Uint8Array(count); for (let i = 0; i < count; i++) wet[i] = Y[i] < Here.WATER - .15 ? 1 : 0;
+    first[N * N] = count = px.length; X = Float32Array.from(px); Y = Float32Array.from(py); Z = Float32Array.from(pz); wet = new Uint8Array(count); for (let i = 0; i < count; i++) wet[i] = Y[i] < seaAt(X[i], Z[i], Y[i]) - .15 ? 1 : 0;
     const A = [], B = [], C = [], H = [], link = (a, b, c, h) => { A.push(a); B.push(b); C.push(c); H.push(h); };
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) for (const [di, dj] of DIRS) {
       const i2 = i + di, j2 = j + dj; if (i2 < 0 || j2 < 0 || i2 >= N || j2 >= N) continue;
@@ -51,7 +51,7 @@ const Paths = (() => {
         if (up < -.5) {
           let ok = true; for (const t of [.35, .7, 1]) { q.x = lerp(X[s], X[e], t); q.z = lerp(Z[s], Z[e], t); q.y = Y[s] + .02; const x = q.x, z = q.z; if (Walk.push(q, R, TALL, STEP) && Math.hypot(q.x - x, q.z - z) > .16) { ok = false; break; } } if (!ok || !slips(X[s], Y[s] + .02, Z[s], X[e], Z[e])) continue;
           if (Math.abs(Walk.floor(X[e], Z[e], Y[s] + STEP, .3) - Y[e]) > .3) continue; link(s, e, d + 1.2 - up * .5, DROP);
-        } else if (up > .33 && up < leap(Y[s])) {
+        } else if (up > .33 && up < leap(Y[s], X[s], Z[s])) {
           if (Walk.ceiling(X[s], Z[s], Y[s] + .3) < Y[e] + TALL) continue; q.x = X[e]; q.z = Z[e]; q.y = Y[e]; if (Walk.push(q, R, TALL, STEP) && Math.hypot(q.x - X[e], q.z - Z[e]) > .1 || !slips(X[s], Y[e] + .02, Z[s], X[e], Z[e])) continue; link(s, e, d + 2.6, HOP);
         }
       }
@@ -93,7 +93,7 @@ const Paths = (() => {
     G[s] = 0; F[s] = guess(s); from[s] = -1; stamp[s] = now; push(s); let found = false;
     while (n) {
       const i = pop(); if (done[i] === now) continue; done[i] = now; if (i === e) { found = true; break; }
-      for (let k = links[i], z = links[i + 1]; k < z; k++) { const t = linkTo[k]; if (done[t] === now || !home[t] || barred[k] || plain && linkHow[k] !== WALK) continue; const g = G[i] + linkCost[k] + (avoid ? avoid(X[t], Y[t], Z[t]) : 0) + (plain && Y[t] < Here.WATER ? 6 : 0); if (stamp[t] !== now || g < G[t] - 1e-5) { if (n >= heap.length - 2) { const h = new Int32Array(heap.length * 2); h.set(heap); heap = h; } stamp[t] = now; G[t] = g; F[t] = g + guess(t); from[t] = i; how[t] = linkHow[k]; push(t); } }
+      for (let k = links[i], z = links[i + 1]; k < z; k++) { const t = linkTo[k]; if (done[t] === now || !home[t] || barred[k] || plain && linkHow[k] !== WALK) continue; const g = G[i] + linkCost[k] + (avoid ? avoid(X[t], Y[t], Z[t]) : 0) + (plain && (Here.tide ? wet[t] : Y[t] < Here.WATER) ? 6 : 0); if (stamp[t] !== now || g < G[t] - 1e-5) { if (n >= heap.length - 2) { const h = new Int32Array(heap.length * 2); h.set(heap); heap = h; } stamp[t] = now; G[t] = g; F[t] = g + guess(t); from[t] = i; how[t] = linkHow[k]; push(t); } }
     }
     if (!found) return null; const out = []; for (let i = e; i >= 0; i = from[i]) out.push({ x: X[i], y: Y[i], z: Z[i], how: from[i] < 0 ? WALK : how[i], id: i }); return out.reverse();
   }
@@ -103,7 +103,7 @@ const Paths = (() => {
     const ways = linkTo.map((t, k) => linkHow[k] === WALK ? t : -1); for (const t of ways) if (t >= 0) n[t + 1]++; for (let i = 0; i < count; i++) n[i + 1] += n[i]; const o = n.slice(), back = new Int32Array(n[count]); for (let i = 0; i < count; i++) for (let k = links[i]; k < links[i + 1]; k++) if (ways[k] >= 0) back[o[ways[k]]++] = i;
     const a = flood(links, ways), b = flood(n, back), e = a.map((v, i) => v && b[i]); strolls.set(home, e); return e;
   }
-  function around(p, min, max, r = Math.random, tries = 30) { for (let k = 0; k < tries; k++) { const a = r() * TAU, d = lerp(min, max, Math.sqrt(r())), x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d; if (Math.abs(x) > HALF - 3 || Math.abs(z) > HALF - 3) continue; const i = near(x, p.y, z); if (i >= 0 && Y[i] > Here.WATER && (!calm || easy()[i]) && Math.hypot(X[i] - x, Z[i] - z) < 1.6) return { x: X[i], y: Y[i], z: Z[i] }; } return null; }
+  function around(p, min, max, r = Math.random, tries = 30) { for (let k = 0; k < tries; k++) { const a = r() * TAU, d = lerp(min, max, Math.sqrt(r())), x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d; if (Math.abs(x) > HALF - 3 || Math.abs(z) > HALF - 3) continue; const i = near(x, p.y, z); if (i >= 0 && Y[i] > Here.WATER && !(Here.tide && wet[i]) && (!calm || easy()[i]) && Math.hypot(X[i] - x, Z[i] - z) < 1.6) return { x: X[i], y: Y[i], z: Z[i] }; } return null; }
   const spot = i => ({ x: X[i], y: Y[i], z: Z[i] });
   return { build, use, find, near, close, forget, cutOff, march, ledge, easy, get calm() { return calm; }, set calm(v) { calm = v; }, around, spot, WALK, DROP, HOP, CELL, get count() { return count; }, get links() { return linkTo.length; }, home: i => home[i], all: () => ({ X, Y, Z, home, wet, linkHow }) };
 })();

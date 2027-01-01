@@ -75,8 +75,8 @@ const Walk = (() => {
   function drop(o) { for (const list of [all, ...cells]) { const i = list.indexOf(o); if (i >= 0) list.splice(i, 1); } }
   const topAt = (o, lz) => o.y1 === o.y2 ? o.y1 : lerp(o.y1, o.y2, clamp((lz + o.hd) / (o.hd * 2)));
   const lowAt = (o, lz) => o.under ? topAt(o, lz) - .22 : o.y0;
-  function floor(x, z, reach, r = .22) {
-    let best = ground(x, z), on = null; if (pit) { const h = pit(x, z); if (h !== null) best = h; }
+  function floor(x, z, reach, r = .22, whole = false) {
+    let best = ground(x, z), on = null; if (pit && !whole) { const h = pit(x, z); if (h !== null) best = h; }
     for (const o of cells[cell(z) * N + cell(x)]) {
       const dx = x - o.x, dz = z - o.z; let top;
       if (o.r !== undefined) { if (dx * dx + dz * dz > (o.r + r * .4) ** 2) continue; top = o.y1; }

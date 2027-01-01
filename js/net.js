@@ -1,5 +1,5 @@
 const Net = (() => {
-  const VERSION = 4, MOST = 2, RATE = 1 / 30, r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
+  const VERSION = 5, MOST = 2, RATE = 1 / 30, r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
   const N = { on: false, host: false, guest: false, peers: [], seat: -1, met: false, lead: false, ready: false, seen: [], ice: [{ urls: 'stun:stun.cloudflare.com:3478' }], sent: 0, heard: 0, lag: -1, note: '', tell() {} };
   const OLD = 'The screens have different versions of the game. Reload all of them and try again.', FULL = 'That game already has all its players.', LATE = 'That game has already started. Ask for a new code when it is over.', nap = ms => new Promise(r => setTimeout(r, ms));
   let since = 0, told = []; const peers = N.peers, met = () => peers.filter(p => p.met), sum = () => { N.met = met().length > 0; N.ready = N.met && met().every(p => p.ready); };
@@ -25,15 +25,15 @@ const Net = (() => {
   function lobby(asked) {
     const here = Game.state === 'title'; if (!N.host || !N.met || !here && !(asked && Game.state === 'end')) return;
     for (const p of met()) if (p.seat === Game.picked) p.seat = spare();
-    let news = false; const all = who(); for (const p of met()) { const now = [Game.pill, Game.rank, p.seat, ...all].join(); if (now === p.said || !here && p !== asked) continue; news = true; p.said = now; p.ready = false; send('set', { v: VERSION, map: Game.pill, level: Game.rank, who: all, you: p.seat }, true, p); }
+    let news = false; const all = who(); for (const p of met()) { const now = [Game.pill, Game.rank, Game.goal, p.seat, ...all].join(); if (now === p.said || !here && p !== asked) continue; news = true; p.said = now; p.ready = false; send('set', { v: VERSION, map: Game.pill, level: Game.rank, hits: Game.goal, who: all, you: p.seat }, true, p); }
     sum(); if (news) N.tell('wait');
   }
   const pick = i => send('hi', { v: VERSION, guy: i });
   let wanted = null, busy = false;
   async function follow() {
     if (busy) return; busy = true;
-    try { while (wanted && N.guest) { const d = wanted; wanted = null; N.lead = true; try { if (Game.state !== 'title') Game.toTitle(); if (Game.pill !== d.map) await Game.goTo(d.map); if (!N.guest) break; if (Game.rank !== d.level) Game.level = d.level; N.seat = d.you; if (Game.picked !== d.you) Game.choose(d.you, false); } finally { N.lead = false; }
-      if (!wanted) { N.ready = Game.pill === d.map && Game.rank === d.level && Game.state === 'title'; send('ok', { map: Game.pill, level: Game.rank, guy: Game.picked, cheap: !!Game.cheap }); N.tell('ready'); } } }
+    try { while (wanted && N.guest) { const d = wanted; wanted = null; N.lead = true; try { if (Game.state !== 'title') Game.toTitle(); if (Game.pill !== d.map) await Game.goTo(d.map); if (!N.guest) break; if (Game.rank !== d.level) Game.level = d.level; Game.goal = d.hits; N.seat = d.you; if (Game.picked !== d.you) Game.choose(d.you, false); } finally { N.lead = false; }
+      if (!wanted) { N.ready = Game.pill === d.map && Game.rank === d.level && Game.goal === d.hits && Game.state === 'title'; send('ok', { map: Game.pill, level: Game.rank, hits: Game.goal, guy: Game.picked, cheap: !!Game.cheap }); Game.show(); N.tell('ready'); } } }
     finally { busy = false; }
   }
   const hear = {
@@ -46,7 +46,7 @@ const Net = (() => {
       lobby(p); N.tell(first ? 'in' : 'wait', p.seat);
     },
     set(d, p) { if (!N.guest) return; if (d.v !== VERSION) return close(OLD); const first = !N.met; N.met = p.met = true; N.ready = false; told = d.who; p.seat = d.who[0]; N.seat = d.you; wanted = d; N.tell(first ? 'in' : 'wait', p.seat); follow(); },
-    ok(d, p) { if (N.host) { p.ready = d.map === Game.pill && d.level === Game.rank && d.guy === p.seat && shared(); p.cheap = !!d.cheap; sum(); N.tell('ready'); } },
+    ok(d, p) { if (N.host) { p.ready = d.map === Game.pill && d.level === Game.rank && d.hits === Game.goal && d.guy === p.seat && shared(); p.cheap = !!d.cheap; sum(); N.tell('ready'); } },
     no(why) { if (N.guest) close({ version: OLD, late: LATE }[why] || FULL); },
     bye(d, p) { lose(p); },
     left(i) { if (N.guest) { told = told.filter(j => j !== i); Game.netLeft(i); N.tell('left', i); } },
@@ -60,6 +60,9 @@ const Net = (() => {
     t(d) { if (!N.guest) return; const who = F(d[0]), by = F(d[1]); if (who && by) Game.tag(who, by, { x: d[2], y: d[3], z: d[4], p: d[5] }, { gun: d[6], color: by.color }, V3(d[7], d[8], d[9]), true); },
     cz(d, p) { if (!N.host) return; const by = F(p.seat); if (by) Game.oops(by, { x: d[0], y: d[1], z: d[2], bone: d[3] }, { gun: d[4], color: by.color }, V3(d[5], d[6], d[7]), 'claim'); },
     z(d) { if (!N.guest) return; const by = F(d[0]); if (by) Game.oops(by, { x: d[1], y: d[2], z: d[3], bone: d[4] }, { gun: d[5], color: by.color }, V3(d[6], d[7], d[8]), true); },
+    cy(d, p) { if (!N.host) return; const by = F(p.seat); if (by && PASSENGERS[d[0]] && GUNS[d[5]]) Game.strike(by, d[0], { x: d[1], y: d[2], z: d[3], p: d[4] }, { gun: d[5], color: by.color }, V3(d[6], d[7], d[8]), 'claim'); },
+    y(d) { if (!N.guest) return; const by = F(d[0]); if (by && PASSENGERS[d[1]]) Game.strike(by, d[1], { x: d[3], y: d[4], z: d[5], p: d[6] }, { gun: d[7], color: by.color }, V3(d[8], d[9], d[10]), true, d[2]); },
+    u(d) { if (N.guest) Passengers.agree(d); },
     g(d) { if (!N.guest) return; const h = Game.hidden.find(h => h.id === d[0]); if (!h) return; if (d[2] >= 0) Game.take(F(d[2]), h, true); else Game.put(h, d[1] < 0 ? null : d[1]); },
     k(d, p) { if (!N.host) return; const h = Game.hidden.find(h => h.id === d[0]), f = F(p.seat); if (h && !h.gone && f && !f.out && Game.state === 'play' && Math.hypot(h.x - f.body.x, h.z - f.body.z) < 2.6) Game.take(f, h); },
     b(d) { if (!N.guest) return; if (d.length > 2) Gifts.told(...d); else Gifts.got(...d); },
@@ -85,6 +88,9 @@ const Net = (() => {
     tagged: (who, by, hit, b, d, p) => send('t', [who.slot, by.slot, r2(hit.x), r2(hit.y), r2(hit.z), p ? p.map(r3) : null, b.gun, r3(d.x), r3(d.y), r3(d.z)]),
     claimZap: (hit, b, d) => send('cz', [r2(hit.x), r2(hit.y), r2(hit.z), hit.bone, b.gun, r3(d.x), r3(d.y), r3(d.z)]),
     zap: (by, hit, b, d) => send('z', [by.slot, r2(hit.x), r2(hit.y), r2(hit.z), hit.bone, b.gun, r3(d.x), r3(d.y), r3(d.z)]),
+    claimStrike: (id, hit, b, d) => send('cy', [id, r2(hit.x), r2(hit.y), r2(hit.z), hit.p.map(r3), b.gun, r3(d.x), r3(d.y), r3(d.z)]),
+    struck: (by, id, hit, b, d) => send('y', [by.slot, id, by.strikes, r2(hit.x), r2(hit.y), r2(hit.z), hit.p ? hit.p.map(r3) : null, b.gun, r3(d.x), r3(d.y), r3(d.z)]),
+    crowd: d => send('u', d, false),
     took: (f, h) => send('g', [h.id, -1, f.slot]),
     put: h => send('g', [h.id, h.gone ? -1 : h.spot, -1]),
     want: h => send('k', [h.id]),
