@@ -49,12 +49,12 @@ const Horde = (() => {
   }
   function spotted(m) { Screen.say([['Aww. ', m.tint], T.little(m)], 2.6); }
   function growing() { Game.jolt(.9); }
-  function grown(m) { if (m.roar) m.roar(); else Sound.play.growl?.(m.body.x, m.body.z); Screen.say([[T.grown(m), m.tint], `Cover ${T.her} in paint. And stay out of ${T.hers} way.`], 3.6); }
+  function grown(m) { m.roar(); Screen.say([[T.grown(m), m.tint], `Cover ${T.her} in paint. And stay out of ${T.hers} way.`], 3.6); }
   function landed(m) { const d = Math.hypot(m.body.x - you.body.x, m.body.z - you.body.z); Game.jolt(clamp(.8 - d / 34, .15, .8)); once('ring', [T.ring], 2.4, 2); }
   function dodged() { once('dodge', [['Nice jump!', GOLD]], 1.4, 2); }
   function thud(m, k) { const d = Math.hypot(m.body.x - you.body.x, m.body.z - you.body.z); if (d < 16) Game.jolt(k * (1 - d / 16) * 2); }
   function stomp(m, t) {
-    const b = you.body, d = Math.hypot(t.x - b.x, t.z - b.z); Sound.play.stomp?.(t.x, t.z); Game.jolt(clamp(1.1 - d / 14, .2, 1)); for (let i = 0; i < 22; i++) { const a = any(0, TAU); Paint.speck(t.x + Math.sin(a) * .8, t.y + .1, t.z + Math.cos(a) * .8, Math.sin(a) * any(1, 3.5), any(.3, 1.2), Math.cos(a) * any(1, 3.5), [.32, .28, .23], any(.3, .55), any(.8, 1.5), 0, { g: .3, d: 2, a: .32, bigger: 1.8 }); }
+    const b = you.body, d = Math.hypot(t.x - b.x, t.z - b.z); m.smash(t); Game.jolt(clamp(1.1 - d / 14, .2, 1)); for (let i = 0; i < 22; i++) { const a = any(0, TAU); Paint.speck(t.x + Math.sin(a) * .8, t.y + .1, t.z + Math.cos(a) * .8, Math.sin(a) * any(1, 3.5), any(.3, 1.2), Math.cos(a) * any(1, 3.5), [.32, .28, .23], any(.3, .55), any(.8, 1.5), 0, { g: .3, d: 2, a: .32, bigger: 1.8 }); }
     if (d < 3.1 && b.on && Math.abs(b.y - t.y) < 1.5) bite(m, m.spec.stomp, { x: (b.x - t.x) / (d || 1), z: (b.z - t.z) / (d || 1) }); if (Pits.crack(t.x, t.z, 1.55, 2.2)) once('crack', [`${T.She} cracked the ${T.ground}!`], 2);
   }
   function called() { const n = level === 'hard' ? 3 : 2; for (let i = 0; i < n; i++) Pack.send(null, you, 15, 30); Screen.say([[`${T.boss.name} `, T.boss.tint], `called ${T.hers} friends!`], 2.2); }

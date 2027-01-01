@@ -43,4 +43,6 @@ Everybody starts with a basic gun that never runs out. Four stronger ones are hi
 - Best times are saved in the browser it's played in, so they don't follow you to another device.
 - Slower devices get a lighter picture by themselves.
 
+The dogs, the blasts and the falling rock are old film recordings in the public domain, from the [USC Cinema and Sunset Editorial sound effects](https://archive.org/details/usc-sound-effect-archive) on archive.org. Every other sound is made by the browser while you play.
+
 Plain JavaScript, with no build step, drawn with [three.js](https://threejs.org). The fonts are Bungee, Barlow Semi Condensed and Patrick Hand, from [Google Fonts](https://fonts.google.com).

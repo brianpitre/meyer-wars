@@ -43,7 +43,7 @@ const Pack = (() => {
       if (hunting && W.toy && far(b, W.toy) < W.toy.reach && !(W.cloud && far(W.toy, W.cloud) < W.cloud.r)) this.be('toy'); else if (hunting && s !== 'lost' && W.unseen) { this.be('lost', any(.5, 1.4)); this.spot = null; this.path = null; }
       switch (this.state) {
         case 'come': {
-          A.open = .3; if ((this.woof -= dt) < 0) { const V = Sound.VOICE[this.voice] || Sound.VOICE[this.key]; if (!(this.more > 0)) { this.more = Math.round(any(V.n[0] - .49, V.n[1] + .49)); this.sung = 0; } this.more--; this.woof = this.more > 0 ? V.gap * any(.9, 1.15) : any(4.5, 10.5) * (W.safe ? .55 : 1); if (d < 28) Sound.play.bark(b.x, b.z, this.voice, this.sung++); this.yap = clamp(V.long * .85, .1, .42); }
+          A.open = .3; if ((this.woof -= dt) < 0) { const V = Sound.VOICE[this.voice] || Sound.VOICE[this.key]; if (!(this.more > 0)) { this.more = Math.round(any(V.n[0] - .49, V.n[1] + .49)); this.sung = 0; } this.more--; this.woof = this.more > 0 ? V.gap * any(.9, 1.15) : any(4.5, 10.5) * (W.safe ? .55 : 1); if (d < 28) Sound.play.bark(b.x, b.z, this.voice, this.sung++); this.yap = V.mouth || clamp(V.long * .85, .1, .42); }
           if ((this.yap -= dt) > 0) A.open = 1;
           if (W.safe) { const c = W.cloud, r = c.r + 1.1 + b.r, e = Math.atan2(b.x - c.x, b.z - c.z) + (this.side < 0 ? -.55 : .55); this.chase(dt, c.x + Math.sin(e) * r, c.y, c.z + Math.cos(e) * r, sp * (far(b, c) > r + 2 ? 1 : .5)); break; }
           if (W.cloud && through(b, y, W.cloud, W.cloud.r + b.r + .3)) { const c = W.cloud, r = c.r + 1.1 + b.r, at = Math.atan2(b.x - c.x, b.z - c.z), e = at + clamp(turn(at, Math.atan2(y.x - c.x, y.z - c.z)), -.6, .6); this.chase(dt, c.x + Math.sin(e) * r, c.y, c.z + Math.cos(e) * r, sp); break; }
@@ -116,6 +116,12 @@ const Pack = (() => {
     way(p) { wide = this.k > 2; return Paths.find(this.body, p, roadCost); }
     fresh(p, yaw, hp) { this.put(p, yaw); this.grow(this.small); this.hp = this.full = hp; this.gone = false; this.cool = 0; this.did = ''; this.howled = -99; this.think = 0; this.straight = false; this.aside = null; this.jam = null; this.woof = 0; this.shy = 0; this.keep = null; this.be('enter', 16); }
     tell() { Sound.play.growl(this.body.x, this.body.z); }
+    roar() { Sound.play.roar(this.body.x, this.body.z); }
+    tread(k) { Sound.play.paw(this.body.x, this.body.z, k); }
+    bellow() { Sound.play.woof(this.body.x, this.body.z); }
+    slam() { Sound.play.quake(this.body.x, this.body.z); }
+    leap() { Sound.play.leap(this.body.x, this.body.z); }
+    smash(t) { Sound.play.crash(t.x, t.z); }
     call() { Sound.play.howl(this.body.x, this.body.z); }
     smooch(i) { Screen.slobber(i); Sound.play.lick(); }
     get joy() { return { side: -.85, near: .5, k: 1, spin: 0, encore: bounce(1.0, .95) }; }
@@ -159,7 +165,7 @@ const Pack = (() => {
           if (this.left < 0) { this.grow(this.small * this.spec.big); on.grown?.(this); this.howled = Game.clock; this.be('stalk', 1.2); } break; }
         case 'stalk': { A.open = .25; A.pant = .3; this.hunt(dt, y, d > 15 ? this.pace[1] : this.pace[2]); if (this.left < 0) this.choose(y, d); break; }
         case 'wind': {
-          if (this.since < .7) face = to; A.bow = 1; A.wag = 1; A.perk = 1; if (this.left < 0) { this.dir = to; this.hitYou = false; this.be('charge', 2.3); } break; }
+          if (this.since < .7) face = to; A.bow = 1; A.wag = 1; A.perk = 1; if (this.left < 0) { this.dir = to; this.hitYou = false; this.be('charge', 2.3); this.roar(); } break; }
         case 'charge': {
           this.dir += clamp(turn(this.dir, to), -1.1 * dt, 1.1 * dt); w.x = Math.sin(this.dir); w.z = Math.cos(this.dir); w.speed = 10.5; face = this.dir; swift = 12; A.open = 1; A.perk = 0;
           if (!this.hitYou && d < 1.0 + b.r && Math.abs(y.y - b.y) < 1.9) { this.hitYou = true; on.bite(this, this.spec.charge, { x: w.x, z: w.z }, false, 'kiss'); }
@@ -174,17 +180,17 @@ const Pack = (() => {
         case 'tired': { if (this.since > .25) { A.sit = 1; A.pant = 1; A.wag = .4; } if (this.left < 0) this.be('stalk', any(.8, 1.8)); break; }
         case 'rear': {
           const u = this.since, UP = .95; face = to; A.perk = 1; A.wag = 1; A.rear = u < UP ? smooth(0, .3, u) : 0; if (u > .22 && u < UP) A.open = .7; if (u > .3 && u < UP) this.hop = .7 * K / this.spec.big * Math.sin((u - .3) / (UP - .3) * Math.PI); if (u > UP + .08 && u < UP + .5) A.low = 1 - smooth(UP + .22, UP + .5, u); if (u > UP + .3) A.bow = .6 * (1 - smooth(1.5, 2.05, u));
-          if (this.woof === 0 && u > .3) { this.woof = 1; Sound.play.bark(b.x, b.z, K > 2 ? this.spec.voice || 'marley' : this.deep, 0); }
-          if (this.woof === 1 && u > UP + .17) { this.woof = 2; wave(b.x, b.y, b.z, .62 * K / this.spec.big); Sound.play.quake(b.x, b.z); on.landed?.(this); }
+          if (this.woof === 0 && u > .3) { this.woof = 1; if (K > 2) this.bellow(); else Sound.play.bark(b.x, b.z, this.deep, 0); }
+          if (this.woof === 1 && u > UP + .17) { this.woof = 2; wave(b.x, b.y, b.z, .62 * K / this.spec.big); this.slam(); on.landed?.(this); }
           if (this.left < 0) this.be('stalk', any(1.2, 2.2)); break; }
-        case 'crouch': { face = to; A.bow = .7; A.perk = 1; if (this.left < 0) { this.from = { x: b.x, y: b.y, z: b.z }; this.high = 3.4; this.long = .95; this.path = null; this.be('pounce'); Sound.play.jump(b.x, b.z); } break; }
+        case 'crouch': { face = to; A.bow = .7; A.perk = 1; if (this.left < 0) { this.from = { x: b.x, y: b.y, z: b.z }; this.high = 3.4; this.long = .95; this.path = null; this.be('pounce'); this.leap(); } break; }
         case 'pounce': {
           free = true; const u = clamp(this.since / this.long), f = this.from, t = this.to; b.x = lerp(f.x, t.x, u); b.z = lerp(f.z, t.z, u); b.y = lerp(f.y, t.y, u); this.hop = this.high * Math.sin(u * Math.PI); A.air = 1; A.open = .8; face = Math.atan2(t.x - f.x, t.z - f.z);
           if (u >= 1) { b.put(t.x, t.y, t.z); on.stomp(this, t); this.be('tired', 1.9); } break; }
-        case 'vault': { const t = this.to; face = Math.atan2(t.x - b.x, t.z - b.z); A.bow = .7; A.perk = 1; if (this.left < 0) { this.from = { x: b.x, y: b.y, z: b.z }; this.high = 2.3; this.long = .8; this.path = null; this.be('over'); Sound.play.jump(b.x, b.z); } break; }
+        case 'vault': { const t = this.to; face = Math.atan2(t.x - b.x, t.z - b.z); A.bow = .7; A.perk = 1; if (this.left < 0) { this.from = { x: b.x, y: b.y, z: b.z }; this.high = 2.3; this.long = .8; this.path = null; this.be('over'); this.leap(); } break; }
         case 'over': {
           free = true; const u = clamp(this.since / this.long), f = this.from, t = this.to; b.x = lerp(f.x, t.x, u); b.z = lerp(f.z, t.z, u); b.y = lerp(f.y, t.y, u); this.hop = this.high * Math.sin(u * Math.PI); A.air = 1; A.perk = 1; face = Math.atan2(t.x - f.x, t.z - f.z);
-          if (u >= 1) { b.put(t.x, t.y, t.z); Sound.play.land(b.x, b.z, .5); on.thud?.(this, .22); this.think = 0; this.be('stalk', any(.6, 1.2)); } break; }
+          if (u >= 1) { b.put(t.x, t.y, t.z); this.tread(1.4); on.thud?.(this, .22); this.think = 0; this.be('stalk', any(.6, 1.2)); } break; }
         case 'howl': {
           face = to; A.sit = 1; const u = this.since; if (u > .4 && u < 1.9) { A.open = .8; A.look = { turn: 0, nod: -.75 }; } if (this.woof === 0 && u > .45) { this.woof = 1; this.call(); } if (this.woof === 1 && u > 1.5) { this.woof = 2; on.called?.(this); }
           if (this.left < 0) this.be('stalk', any(1, 2)); break; }
@@ -209,7 +215,7 @@ const Pack = (() => {
       }
       if (this.state === 'stalk' && W.toy && W.toy.down && !W.toy.bored && far(b, W.toy) < 12) { W.toy.bored = true; this.be('toy', 1.7); }
       if (free) { this.yaw = turn(0, this.yaw + clamp(turn(this.yaw, face) * (1 - Math.exp(-10 * dt)), -8 * dt, 8 * dt)); this.ahead = 0; this.spin = 0; this.stuck = 0; }
-      else { const news = this.move(dt, face, swift, w.jump); if (news === 'step' && K > 2 && b.speed > 1) { Sound.play.land(b.x, b.z, .5); on.thud?.(this, b.speed > 6 ? .22 : .07); } }
+      else { const news = this.move(dt, face, swift, w.jump); if (news === 'step' && K > 2 && b.speed > 1) { this.tread(b.speed > 6 ? 1 : .4); on.thud?.(this, b.speed > 6 ? .22 : .07); } }
       if (!A.look && d < 30 && ['stalk', 'tired', 'wind', 'rear', 'crouch', 'friend', 'done', 'enter'].includes(this.state)) { const o = turn(this.yaw, to); if (Math.abs(o) < 1.6) A.look = { turn: clamp(o, -.95, .95), nod: -clamp(Math.atan2(1.5 - this.headAt * this.S, Math.max(.6, d)), -.5, .55) }; }
     }
     pose(dt) { const b = this.body, up = this.state === 'pounce' || this.state === 'over' || this.state === 'climb' || this.aloft; this.beast.pose({ x: b.x, y: b.y - b.lag + this.hop, z: b.z, yaw: this.yaw, speed: Math.abs(this.ahead) < .06 ? 0 : this.ahead, turning: this.spin, ...(up ? { ground: false } : {}), ...this.act }, dt); this.lift = b.y - b.lag + this.hop; }
@@ -229,6 +235,9 @@ const Pack = (() => {
     call() { Sound.play.bark(this.body.x, this.body.z, this.spec.voice, 0); }
     smooch() { Sound.play.lick(); }
     roar() { this.call(); }
+    tread() { Sound.play.land(this.body.x, this.body.z, .5); }
+    leap() { Sound.play.jump(this.body.x, this.body.z); }
+    smash(t) { Sound.play.stomp(t.x, t.z); }
     move(dt, face = null, swift = 8, jump = false) {
       if (this.k > 2) { const w = this.want; if (face === null && Math.hypot(w.x, w.z) * w.speed > .05) face = Math.atan2(w.x, w.z); if (face !== null) face = this.yaw + clamp(turn(this.yaw, face), -1.5 / swift, 1.5 / swift); }
       return super.move(dt, face, swift, jump);
@@ -334,7 +343,7 @@ const Pack = (() => {
   }
   const size = new THREE.Vector2();
   function wave(x, y, z, high = .62) {
-    const r = rings.find(q => !q.on); if (!r) return; Object.assign(r, { on: true, x, y, z, r: 1.4, high, hit: false }); r.m.visible = r.grit.visible = true;
+    const r = rings.find(q => !q.on); if (!r) return; Object.assign(r, { on: true, x, y, z, r: 1.4, high, hit: false, heard: false }); r.m.visible = r.grit.visible = true;
     const P = r.grit.geometry.attributes.position, how = r.grit.geometry.attributes.how.array; for (let i = 0; i < BITS; i++) { const a = how[i * 4], q = how[i * 4 + 1], u = x + Math.cos(a) * q, v = z + Math.sin(a) * q; P.setXYZ(i, u, Here.ground(u, v), v); } P.needsUpdate = true; r.grit.material.uniforms.tall.value = high; swell(r);
   }
   function swell(r) {
@@ -348,6 +357,7 @@ const Pack = (() => {
   function still() { for (const r of rings) { r.on = false; r.m.visible = r.grit.visible = false; } for (const r of halos) { r.on = false; r.m.visible = r.sparks.visible = false; } gob.on = false; if (gob.m) gob.m.visible = false; }
   function roll(dt, you, play) {
     for (const r of rings) { if (!r.on) continue; r.r += SPEED * dt; const y = you.body, d = Math.hypot(y.x - r.x, y.z - r.z); if (r.r + SWELLS[SWELLS.length - 1][0] > FAR) { r.on = false; r.m.visible = r.grit.visible = false; continue; }
+      if (!r.heard && d < FAR - 1 && d - r.r < SPEED * .5) { r.heard = true; if (d > 3) Sound.play.ripple(); }
       swell(r); passes(r, y, d, play); }
     for (const r of halos) { if (!r.on) continue; r.r += SPEED * dt; if (r.r + GLOW[0] > FAR) { r.on = false; r.m.visible = r.sparks.visible = false; continue; } shine(r); const y = you.body; passes(r, y, Math.hypot(y.x - r.x, y.z - r.z), play); }
     fly(dt, you, play);
