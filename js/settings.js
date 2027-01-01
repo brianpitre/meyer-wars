@@ -45,12 +45,22 @@ const MARLEY = { kind: 7, name: 'Marley', tint: '#C9B79C', big: 6, charge: 22, w
 const RANK = { easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Night' };
 const onRank = name => (name === RANK.expert ? 'at ' : 'on ') + name;
 const LEVELS = {
-  easy:   { react: 1.25, hit: .08, see: 28, burst: [1, 3], rest: [1.4, 2.5], speed: .74, dodge: .10, hunt: .15, breath: 6, team: false },
-  medium: { react: .70,  hit: .12, see: 38, burst: [2, 4], rest: [.8, 1.7],  speed: .88, dodge: .45, hunt: .35, breath: 4, team: true },
-  hard:   { react: .40,  hit: .20, see: 52, burst: [3, 6], rest: [.4, 1.0],  speed: 1.0, dodge: .85, hunt: .8,  breath: 1.5, team: true },
+  easy:   { react: 1.25, hit: .08, see: 28, burst: [1, 3], rest: [1.4, 2.5], speed: .74, dodge: .10, hunt: .15, breath: 6, team: false, star: .35 },
+  medium: { react: .70,  hit: .12, see: 38, burst: [2, 4], rest: [.8, 1.7],  speed: .88, dodge: .45, hunt: .35, breath: 4, team: true, star: .65 },
+  hard:   { react: .40,  hit: .20, see: 52, burst: [3, 6], rest: [.4, 1.0],  speed: 1.0, dodge: .85, hunt: .8,  breath: 1.5, team: true, star: .9 },
+};
+const GIFT = {
+  on: true,
+  secs: 30,
+  first: 7,
+  back: 24,
+  out: { match: 2, horde: [1, 1, 2, 3] },
+  far: 9,
+  hole: { far: 18, again: 1.2 },
+  fly: { speed: 9.5, climb: 5.5, fall: 5.5, high: 13 },
 };
 const GUYS = [
-  { name: 'Ethan', paint: '#1E9BFF', tall: 1.029, build: .85, broad: 1.055, facts: { shoes: 'sneakers', hair: 'brown', cloth: 'tan', hand: 'right', hat: false, legs: 'long', glasses: false }, holds: 'cup',
+  { name: 'Ethan', paint: '#1E9BFF', gift: 'hole', tall: 1.029, build: .85, broad: 1.055, facts: { shoes: 'sneakers', hair: 'brown', cloth: 'tan', hand: 'right', hat: false, legs: 'long', glasses: false }, holds: 'cup',
     look: {
       skin: '#E2A888', eyes: '#5B4630', lips: '#BD6F5F', trim: '#F4F1E6',
       hair: { style: 'shaggy', color: '#613F29', dark: '#321F16', light: '#99694A' },
@@ -59,7 +69,7 @@ const GUYS = [
       wear: { color: '#836C5A', zip: 1.352, print: 'snakes', ink: '#33241B' }, pants: { color: '#2B211B', fade: '#4F3F33' },
       shoes: { color: '#23262E', toe: '#343841', stripe: '#C9CBD0', sole: '#E4E1D8', base: '#2A2C31', laces: '#C9C4B8' },
     } },
-  { name: 'Eli', paint: '#FF7A1A', tall: 1.029, build: .4, facts: { shoes: 'sneakers', hair: 'dark', cloth: 'black', hand: 'right', hat: false, legs: 'long', glasses: false }, holds: 'cup',
+  { name: 'Eli', paint: '#FF7A1A', gift: 'ghost', tall: 1.029, build: .4, facts: { shoes: 'sneakers', hair: 'dark', cloth: 'black', hand: 'right', hat: false, legs: 'long', glasses: false }, holds: 'cup',
     look: {
       skin: '#D39B76', eyes: '#3A2418', lips: '#A9614F', trim: '#F4F1E6',
       hair: { style: 'tousled', color: '#251915', dark: '#100B0A', light: '#46332A' },
@@ -68,7 +78,7 @@ const GUYS = [
       wear: { color: '#22242B', seam: .30, rib: .08 }, pants: { color: '#5B6F84', fade: '#94A5B4' },
       shoes: { color: '#D9CFB8', toe: '#C2B498', stripe: '#3A3A40', sole: '#EDE8DA', base: '#A98C62', laces: '#EFEADC' },
     } },
-  { name: 'Evan', paint: '#B23CFF', tall: .963, build: .15, broad: .985, facts: { shoes: 'sneakers', hair: 'blond', cloth: 'cream', hand: 'right', hat: false, legs: 'long', glasses: true }, holds: 'cup',
+  { name: 'Evan', paint: '#B23CFF', gift: 'fly', tall: .963, build: .15, broad: .985, facts: { shoes: 'sneakers', hair: 'blond', cloth: 'cream', hand: 'right', hat: false, legs: 'long', glasses: true }, holds: 'cup',
     look: {
       skin: '#E0AC88', eyes: '#55606A', lips: '#C07666', trim: '#F4F1E6', glasses: '#4B3628',
       hair: { style: 'fluffy', color: '#8B6538', dark: '#4A3220', light: '#CCA262' },

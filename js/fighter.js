@@ -29,6 +29,7 @@ class Fighter {
   fresh() {
     this.yaw = this.pitch = 0; this.hits = []; this.safe = 0; this.out = 0; this.gone = false; this.wait = 0; this.kick = 0; this.flinch = 0; this.aim = 1; this.mood = 'focus'; this.special = null; this.paint = 0; this.held = 'rookie'; this.shots = this.landed = this.lastLanded = 0; this.brain = null; this.stance = null; this.wear = 1; this.lastShot = 99; this.swapping = 0; this.fright = 0; this.jitter = 0;
     this.hp = 0; this.down = this.ghost = false; this.rise = 0; this.home = null; this.press = 0;
+    Object.assign(this, Gifts.blank()); this.person.share.veil.value.set(0, 0);
     this.net = false; this.gave = -9;
     this.hopper = null; this.endless = false; this.boost = 1; this.body.spring = 1; this.rooted = false;
     this.person.clean(); this.person.hold(this.guns.rookie); this.person.share.safe.value = 0; this.person.group.visible = true;
@@ -42,11 +43,11 @@ class Fighter {
   swap() { if (this.held !== 'rookie') this.draw('rookie'); else if (this.special && this.paint > 0) this.draw(this.special); else return false; return true; }
   see() { const b = this.body; this.eyeAt.set(b.x, b.y + b.eye * this.guy.tall - b.lag, b.z); this.look.set(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch)); return this.eyeAt; }
   middle(o = V3()) { const b = this.body; return o.set(b.x, b.y + lerp(1.12, .70, b.crouch) * this.guy.tall, b.z); }
-  canBeHit() { return !this.gone && !this.out; }
+  canBeHit() { return !this.gone && !this.out && !(this.warp > 0); }
   struck(o, d, far, fat) { return this.person.struck(o, d, far, fat); }
   tick(dt) { this.safe = Math.max(0, this.safe - dt); this.wait = Math.max(0, this.wait - dt); this.kick = damp(this.kick, 0, 16, dt); this.flinch = damp(this.flinch, 0, 5, dt); this.swapping = Math.max(0, this.swapping - dt * 3.2); this.lastShot += dt; this.gun.tick(dt); }
   pose(dt, time = 0) {
     const b = this.body, S = this.person.share.safe; S.value = this.safe > 0 && !this.out ? .10 + .10 * Math.sin(time * 14) + .06 : 0;
-    const j = this.jitter * .016; this.person.pose({ x: b.x + Math.sin(time * 91) * j, y: b.y, z: b.z + Math.sin(time * 77 + 1) * j, fright: this.fright, yaw: this.yaw, pitch: this.pitch, vx: b.vx, vz: b.vz, aim: this.aim, crouch: b.crouch, air: b.on ? 0 : 1, kick: this.kick, flinch: this.flinch, out: this.out ? 1 : 0, stance: this.stance && this.stance(time + this.slot * 1.7), wear: this.wear, mood: this.fright ? 'shock' : this.flinch > .35 ? 'ouch' : this.out ? 'worry' : this.mood }, dt);
+    const j = this.jitter * .016, up = this.flies; this.person.pose({ x: b.x + Math.sin(time * 91) * j, y: b.y, z: b.z + Math.sin(time * 77 + 1) * j, fright: this.fright, yaw: this.yaw, pitch: up ? 0 : this.pitch, vx: up ? 0 : b.vx, vz: up ? 0 : b.vz, aim: up ? 0 : this.aim, crouch: b.crouch, air: up || b.on ? 0 : 1, ground: !up && !this.perch, lean: this.lean, bank: this.bank, kick: this.kick, flinch: this.flinch, out: this.out && !up ? 1 : 0, stance: up ? Moves.fly(time + this.slot * 1.7, this.rush) : this.stance && this.stance(time + this.slot * 1.7), wear: this.wear, mood: this.fright ? 'shock' : this.flinch > .35 ? 'ouch' : this.out ? 'worry' : this.mood }, dt);
   }
 }

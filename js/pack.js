@@ -136,7 +136,7 @@ const Pack = (() => {
     get up() { return this.k > this.spec.big * .95 && !['shrink', 'friend', 'kiss', 'done'].includes(this.state); }
     grow(S) { this.S = S; this.beast.resize(S); const k = S / this.small; this.body.r = clamp(.2 * k, .2, .7); this.body.high = Math.min(.45 * k, 2.2); this.mid = .29 * k; this.deep = lerp(1.35, .42, clamp((k - 1) / (this.spec.big - 1))); }
     way(p) { wide = this.k > 2; return Paths.find(this.body, p, roadCost); }
-    fresh(p, yaw, hp) { this.put(p, yaw); this.grow(this.small); this.hp = this.full = hp; this.gone = false; this.cool = 0; this.did = ''; this.howled = -99; this.think = 0; this.straight = false; this.aside = null; this.jam = null; this.woof = 0; this.shy = 0; this.keep = null; this.births = (this.births || 0) + 1; this.prey = null; this.be('enter', 16); }
+    fresh(p, yaw, hp) { this.put(p, yaw); this.grow(this.small); this.hp = this.full = hp; this.gone = false; this.cool = 0; this.did = ''; this.howled = -99; this.think = 0; this.straight = false; this.aside = null; this.jam = null; this.woof = 0; this.shy = 0; this.keep = null; this.births = (this.births || 0) + 1; this.prey = this.hint = this.guess = null; this.be('enter', 16); }
     tell() { cry('growl', this.body.x, this.body.z); }
     roar() { cry('roar', this.body.x, this.body.z); }
     tread(k) { cry('paw', this.body.x, this.body.z, k); }
@@ -149,7 +149,11 @@ const Pack = (() => {
     get joy() { return { side: -.85, near: .5, k: 1, spin: 0, encore: bounce(1.0, .95) }; }
     get proud() { return { side: -1.3, near: -.9, k: 3.2, encore: null }; }
     spook(c, sec) { if (this.gone || !this.up || ['pit', 'climb', 'pounce', 'vault', 'over', 'sneeze'].includes(this.state)) return false; this.path = null; this.aside = null; this.shy = sec; this.be('sneeze', 2.2); this.woof = 0; return true; }
-    ram(x, z, slack = 0) { const b = this.body, q = Game.you.body; if (this.got || Math.hypot(q.x - b.x, q.z - b.z) >= 1.0 + b.r + slack || Math.abs(q.y - b.y) >= 1.9) return; this.got = this.hitYou = true; on.got?.(); on.bite(this, this.spec.charge, { x, z }, false, 'kiss'); }
+    where(you, dt) {
+      const p = you.body; if (!Gifts.hides(you)) { this.hint = this.guess = null; return p; } if (!this.up) { this.hint = { x: p.x, z: p.z }; return p; } this.hint ||= { x: W.last.x, z: W.last.z };
+      if (!this.guess || (this.nose -= dt) < 0) { this.nose = any(1.6, 3.2); const a = any(0, TAU), r = any(0, 6), x = this.hint.x + Math.sin(a) * r, z = this.hint.z + Math.cos(a) * r, i = Paths.near(x, Here.ground(x, z), z); this.guess = i >= 0 ? Paths.spot(i) : this.guess || { x: this.hint.x, y: Here.ground(this.hint.x, this.hint.z), z: this.hint.z }; } return this.guess;
+    }
+    ram(x, z, slack = 0) { const b = this.body, q = Game.you.body; if (this.got || Game.you.flies || Game.you.warp > 0 || Math.hypot(q.x - b.x, q.z - b.z) >= 1.0 + b.r + slack || Math.abs(q.y - b.y) >= 1.9) return; this.got = this.hitYou = true; on.got?.(); on.bite(this, this.spec.charge, { x, z }, false, 'kiss'); }
     hunt(dt, y, speed) {
       const b = this.body; if (W.cloud && this.k > 2 && y === W.you.body && far(b, W.cloud) < W.cloud.r + b.r + 2.4 && (W.safe || through(b, y, W.cloud, W.cloud.r + b.r))) return far(b, y);
       if (this.aside) { const a = this.aside; if (Game.clock > a.until || far(b, a) < .7) { this.aside = null; this.path = null; this.think = 0; this.stuck = 0; } else { this.head(a.x, a.z, speed); return far(b, this.aim || a); } }
@@ -168,14 +172,14 @@ const Pack = (() => {
       if (!roomy(t, 1.25, 1.1)) return null; probe.x = t.x; probe.y = t.y; probe.z = t.z; return Walk.push(probe, .78, 2.3, .3) ? null : t;
     }
     choose(y, d) {
-      const b = this.body, opts = [], seen = Touch.clear(this.middle(V3()), W.you.middle(V3()));
+      const b = this.body, opts = [], seen = Touch.clear(this.middle(V3()), y === W.you.body ? W.you.middle(V3()) : V3(y.x, y.y + 1, y.z));
       if (seen && !W.safe && d > 5 && d < 22 && (this.lobs || Paths.march(b.x, b.y, b.z, y.x, y.z, .45) !== null)) opts.push('wind', 'wind', 'wind'); if (d < 26) opts.push('rear', 'rear');
       if (d > 4 && d < 17 && !W.safe) { const t = this.landing(y); if (t) { this.to = t; opts.push('crouch', 'crouch'); } } if (Game.clock - this.howled > 26 && out.length < 2) opts.push('howl');
       const fresh = opts.filter(o => o !== this.did), o = this.did = pick(fresh.length ? fresh : opts.length ? opts : ['stalk']);
       if (o === 'wind') { this.be('wind', this.spec.wind || .95); this.tell(); } else if (o === 'rear') { this.be('rear', 2.2); this.woof = 0; } else if (o === 'crouch') this.be('crouch', .75); else if (o === 'howl') { this.be('howl', 2.3); this.howled = Game.clock; this.woof = 0; } else this.be('stalk', any(1, 2));
     }
     tick(dt) {
-      const you = W.you, b = this.body, w = this.want, y = you.body, A = this.act = { wag: 0, perk: .6 }, dx = y.x - b.x, dz = y.z - b.z, d = Math.hypot(dx, dz) || .01, to = Math.atan2(dx, dz), K = this.k;
+      const you = W.you, b = this.body, w = this.want, y = this.where(you, dt), A = this.act = { wag: 0, perk: .6 }, dx = y.x - b.x, dz = y.z - b.z, d = Math.hypot(dx, dz) || .01, to = Math.atan2(dx, dz), K = this.k;
       w.x = w.z = w.speed = 0; w.jump = false; this.since += dt; this.left -= dt; this.sore = Math.max(0, this.sore - dt); this.hop = 0; let face = null, swift = 6, free = false; const s = this.state;
       if (!['pit', 'climb', 'pounce', 'over', 'shrink', 'grow'].includes(s)) { const p = Pits.under(b); if (p && K > 2) { this.hole = p; this.path = null; this.heading = this.yaw; this.be('pit', 3.6); this.woof = .1; on.fell?.(this); } else if (p) { const o = Pits.out(p, b, y); if (o) { this.from = { x: b.x, y: b.y, z: b.z }; this.to = o; this.path = null; this.rest = this.left; this.be('climb', .6); } } }
       const mine = this.own?.(dt, you, y, b, A, d, to);
@@ -243,6 +247,7 @@ const Pack = (() => {
     }
     pose(dt) { const b = this.body, up = this.state === 'pounce' || this.state === 'over' || this.state === 'climb' || this.aloft; this.beast.pose({ x: b.x, y: b.y - b.lag + this.hop, z: b.z, yaw: this.yaw, speed: Math.abs(this.ahead) < .06 ? 0 : this.ahead, turning: this.spin, ...(up ? { ground: false } : {}), ...this.act }, dt); this.lift = b.y - b.lag + this.hop; }
     painted(b, hit, d) {
+      if (this.hint && b.by && Gifts.hides(b.by)) { const q = b.by.body; this.hint = { x: q.x + any(-3, 3), z: q.z + any(-3, 3) }; this.nose = Math.min(this.nose, any(.3, .9)); }
       const size = .062 * clamp(this.S, .6, 2.6), s = this.mark(b, hit, d, size); if (!this.up && this.hp > 0 && Game.state === 'play') Sound.play.shield(hit.x, hit.z); if (!on.hit?.(this, b, s, size)) this.hurt(on.power(b));
     }
     hurt(n) {
@@ -285,7 +290,7 @@ const Pack = (() => {
           const u = this.since / (this.spec.wind || .95); A.puff = smooth(0, .8, u); A.perk = 1; A.open = .15 + .45 * smooth(.1, .9, u); brew(this, u); if (this.left < 0) { this.hitYou = this.got = false; this.spat = false; this.be('charge', 3); } return { face: to, swift: 9 }; }
         case 'charge': {
           const u = this.since; A.puff = 1 - smooth(.02, .14, u); A.spit = smooth(0, .06, u) * (1 - smooth(.34, .7, u)); A.open = .35 * (1 - smooth(.5, 1, u)); A.perk = 1;
-          if (!this.spat) brew(this, 1); if (!this.spat && u > .07) { this.spat = true; this.pose(0); spit(ahead.set(0, -.012, .075).applyMatrix4(this.beast.mouth), you); cry('spit', b.x, b.z); }
+          if (!this.spat) brew(this, 1); if (!this.spat && u > .07) { this.spat = true; this.pose(0); spit(ahead.set(0, -.012, .075).applyMatrix4(this.beast.mouth), y); cry('spit', b.x, b.z); }
           if (this.spat && !gob.on && u > .8 || this.left < 0) this.be('tired', this.hitYou ? 1.7 : 2.7); return { face: this.spat ? null : to, swift: 9 }; }
         case 'rear': {
           const u = this.since, UP = .95; A.perk = 1; A.rear = u < UP ? smooth(0, .34, u) : 0; A.glow = smooth(.05, .7, u) * (1 - smooth(UP + .45, UP + 1.1, u)); if (u > .22 && u < UP) A.open = .8; if (u > UP + .08 && u < UP + .5) A.low = 1 - smooth(UP + .22, UP + .5, u);
@@ -440,8 +445,8 @@ const Pack = (() => {
       void main() { vec3 n = normalize(vN), v = normalize(cameraPosition - vP); float rim = pow(1. - max(dot(n, v), 0.), 2.2); float top = n.y * .5 + .5, wet = pow(max(dot(n, normalize(v + vec3(.25, .9, .15))), 0.), 34.); vec3 c = lit(lin(vec3(.30, .86, .10)), n, v, 1., .75, 1.) + lin(vec3(.36, 1., .12)) * (.14 + .26 * top * top + .9 * rim) + vec3(.55, .8, .42) * .5 * wet; gl_FragColor = vec4(show(mist(c)), 1.); }`));
     m.visible = false; m.frustumCulled = false; scene.add(m); return m;
   }
-  function spit(from, you) {
-    const y = you.body, d = Math.hypot(y.x - from.x, y.z - from.z), T = clamp(d / 15, .55, 1.15), lead = .45, tx = y.x + (y.vx || 0) * T * lead, tz = y.z + (y.vz || 0) * T * lead, ty = Here.ground(tx, tz) + .9; both('spit', from.x, from.y, from.z, (tx - from.x) / T, (ty - from.y) / T + .5 * FALL * T, (tz - from.z) / T);
+  function spit(from, y) {
+    const d = Math.hypot(y.x - from.x, y.z - from.z), T = clamp(d / 15, .55, 1.15), lead = .45, tx = y.x + (y.vx || 0) * T * lead, tz = y.z + (y.vz || 0) * T * lead, ty = Here.ground(tx, tz) + .9; both('spit', from.x, from.y, from.z, (tx - from.x) / T, (ty - from.y) / T + .5 * FALL * T, (tz - from.z) / T);
   }
   function launch(x, y, z, vx, vy, vz) {
     if (!gob.m) return; const from = gob.p.set(x, y, z), who = marley; gob.v.set(vx, vy, vz); gob.on = true; gob.brewing = false; gob.who = who; gob.drip = 0; gob.size = GOB * clamp(who.k / who.spec.big, .3, 1); gob.m.visible = true; gob.m.position.copy(from); gob.m.scale.setScalar(gob.size);

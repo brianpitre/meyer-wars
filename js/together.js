@@ -64,7 +64,7 @@ const Together = (() => {
     for (const g of $('maps').children) g.classList.toggle('off', on && !Net.shared(g.dataset.map));
     for (const [id, says] of [['play', `Play as ${name(Game.picked)}`], ['again', 'Play again']]) { $(id).textContent = wait || says; $(id).classList.toggle('waits', !!wait); }
     const tip = $('padtips').children[1]; if (tip) tip.lastChild.textContent = on && Net.guest ? 'Player' : 'Player and level';
-    if (on) $('rule').textContent = `${Net.guest ? `${boss} picks the game and starts it. ` : ''}${team() ? `${all.length > 2 ? 'The three' : 'The two'} of you against the ${World.PLAY[Game.pill].cast === 'dinos' ? 'dinosaurs' : 'stray dogs'}: hold out for two minutes, then meet the boss.` : `Every man for himself: ${SETTINGS.hitsToLose} hits and you’re out, and the last one standing wins.`}${Game.rank === 'expert' ? ' At night.' : ''}`;
+    if (on) $('rule').textContent = `${Net.guest ? `${boss} picks the game and starts it. ` : ''}${team() ? `${all.length > 2 ? 'The three' : 'The two'} of you against the ${World.PLAY[Game.pill].cast === 'dinos' ? 'dinosaurs' : 'stray dogs'}: hold out for two minutes, then meet the boss.` : `Every man for himself: ${SETTINGS.hitsToLose} hits and you’re out, and the last one standing wins.`}${Game.rank === 'expert' ? ' At night.' : ''}`; if (on) $('rule').append(...Screen.power(GUYS[Game.picked]));
     Screen.measure();
   }
   return { front, key, look, who, notYet, lost, get open() { return !!card && Screen.open; }, get card() { return card; } };

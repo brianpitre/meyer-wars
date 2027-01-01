@@ -75,8 +75,8 @@ const Guns = (() => {
   function make(id, paint) {
     const key = id + paint; metal ||= Look.toy({ person: true, rim: .10, rimCol: [.8, .95, .9] }); clear ||= Look.glass([.75, .9, .95], .07);
     if (!shelf[key]) { const b = new Bench(), info = DESIGN[id](b, paint); shelf[key] = { info, parts: Object.fromEntries(Object.entries(b.parts).map(([n, m]) => [n, m.geometry()])), glass: b.glass.P.n ? b.glass.geometry() : null }; }
-    const s = shelf[key], object = new THREE.Group(), parts = {}; for (const [n, g] of Object.entries(s.parts)) { const m = new THREE.Mesh(g, metal); m.frustumCulled = false; parts[n] = m; object.add(m); } if (s.glass) { const m = new THREE.Mesh(s.glass, clear); m.renderOrder = 7; m.frustumCulled = false; parts.glass = m; object.add(m); }
-    const v = a => V3(...a), g = { id, paint, stats: GUNS[id], object, parts, info: s.info, muzzle: v(s.info.muzzle), grip: V3(0, -.050, -.008), fore: v(s.info.fore), foreTilt: 0, spin: 0, slide: 0, sinceShot: 9 };
+    const s = shelf[key], object = new THREE.Group(), parts = {}, veil = { x: 0, y: 1 }, own = () => { const u = metal.uniforms.veil.value; if (u.x !== veil.x || u.y !== veil.y) { u.set(veil.x, veil.y); metal.uniformsNeedUpdate = true; } }; for (const [n, g] of Object.entries(s.parts)) { const m = new THREE.Mesh(g, metal); m.frustumCulled = false; m.onBeforeRender = own; parts[n] = m; object.add(m); } if (s.glass) { const m = new THREE.Mesh(s.glass, clear); m.renderOrder = 7; m.frustumCulled = false; parts.glass = m; object.add(m); }
+    const v = a => V3(...a), g = { id, paint, stats: GUNS[id], object, parts, veil, info: s.info, muzzle: v(s.info.muzzle), grip: V3(0, -.050, -.008), fore: v(s.info.fore), foreTilt: 0, spin: 0, slide: 0, sinceShot: 9 };
     g.tick = dt => {
       g.sinceShot += dt; const p = g.parts, t = g.sinceShot;
       if (p.spin) { g.spin += dt * (t < .25 ? 26 : 1.2); const [x, y, z] = s.info.spin; p.spin.position.set(x, y, z).sub(V3(x, y, z).applyAxisAngle(V3(0, 1, 0), g.spin)); p.spin.rotation.y = g.spin; }

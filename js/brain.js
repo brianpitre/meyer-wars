@@ -5,7 +5,7 @@ class Brain extends Route {
   }
   foes() { return this.game.foesOf(this.me); }
   spot(foe) {
-    const me = this.me, e = me.see(), m = foe.middle(Brain.a), dx = m.x - e.x, dz = m.z - e.z, d = Math.hypot(dx, m.y - e.y, dz); if (d > this.lv.see) return 0;
+    if (foe.unseen || foe.warp > 0) return 0; const me = this.me, e = me.see(), m = foe.middle(Brain.a), dx = m.x - e.x, dz = m.z - e.z, d = Math.hypot(dx, m.y - e.y, dz); if (d > this.lv.see) return 0;
     const off = Math.abs(turn(me.yaw, Math.atan2(dx, dz))); if (off > (this.sees ? 1.7 : .98) && d > 2.2) return 0;
     const h = foe.see(), leaves = Hide.between(e, m), cover = foe.body.speed > 3.5 || foe.lastShot < 1.2 ? 2.6 : foe.body.crouch > .5 ? .7 : 1.5; if (leaves > cover) return 0;
     if (!Touch.clear(e, m) && !Touch.clear(e, h)) return 0;
@@ -38,7 +38,7 @@ class Brain extends Route {
     if (!best || !this.goTo(best, 'cover')) return false; this.hideFor = .5 + Math.random() * 1.4 * (1.3 - this.lv.dodge * .5); return true;
   }
   wander() {
-    const me = this.me, g = this.game, foe = this.foes()[0], b = me.body;
+    const me = this.me, g = this.game, foe = this.foes()[0], b = me.body, star = Gifts.forBrain(this); if (star && this.goTo({ x: star.x, y: star.y, z: star.z }, 'fetch')) { star.claimed = this; this.fetching = star; return; }
     if (me.held === 'rookie' && !(me.special && me.paint > 0)) {
       let best = null, bd = 15 + this.lv.see * .35; for (const h of g.hidden) { if (h.gone || h.claimed && h.claimed !== this) continue; const d = Math.hypot(h.x - b.x, h.z - b.z); if (d < bd && Math.random() < .7) { bd = d; best = h; } }
       if (best && this.goTo({ x: best.x, y: best.y, z: best.z }, 'fetch')) { best.claimed = this; this.fetching = best; return; }

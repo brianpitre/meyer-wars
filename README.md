@@ -16,6 +16,14 @@ It plays on a computer, a tablet or a phone, with a mouse and keyboard, a touch 
 
 Each one comes in Easy, Medium, Hard and Night. Night is Hard after dark: lamps, lit windows and the grill are the only bright spots, and nobody sees far.
 
+## Special powers
+
+In every game but Side Quest, gold stars turn up on the map. Take one, and for 30 seconds you can do something only your player can do. The front page tells you what it is.
+
+- One of the three **jumps through space**: he opens a hole in it, and comes out somewhere else on the map, he never knows where. He can do it again and again until his time is up.
+- One of them **flies**, and lands wherever he likes, even on a roof. He can't shoot while he is up in the air.
+- And one of them turns **invisible**, and can still shoot.
+
 ## Two or three players
 
 Every game but Side Quest can be played together, each of you on your own device. One of you presses **Play together** and hosts, and gets a code of four letters. The others join with it.
@@ -35,6 +43,7 @@ The other devices talk to the host's directly, so the host's device and each of 
 | Look around | Mouse | Right thumb | Right stick |
 | Shoot | Click | Big button | Right trigger |
 | Zoom in | Right click | Magnifier | Left trigger |
+| Special power | T | Spiral or wing | RB |
 
 Press **?** in the game for the rest.
 

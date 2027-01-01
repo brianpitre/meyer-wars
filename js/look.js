@@ -315,11 +315,14 @@ const Look = (() => {
     #ifdef SCALES
       float scaly(vec2 p) { vec2 a = vec2(1., 1.7320508), g1 = mod(p, a) - a * .5, g2 = mod(p - a * .5, a) - a * .5, g = dot(g1, g1) < dot(g2, g2) ? g1 : g2; return 1. - smoothstep(.10, .26, dot(g, g)); }
     #endif
-    uniform vec4 team; varying vec4 vTint; varying vec2 vUv; uniform vec4 marks[3]; uniform vec3 markCol[3]; uniform float rim, glow, safe; uniform vec3 rimCol; uniform sampler2D picture;
+    uniform vec4 team; varying vec4 vTint; varying vec2 vUv; uniform vec4 marks[3]; uniform vec3 markCol[3]; uniform float rim, glow, safe; uniform vec3 rimCol; uniform sampler2D picture; uniform vec2 veil;
     void main() {
       vec3 n = normalize(vN), v = normalize(cameraPosition - vP), alb = vTint.rgb; float gloss = vTint.a;
       #ifdef DOUBLE_SIDED
         if (!gl_FrontFacing) n = -n;
+      #endif
+      #ifdef PERSON                                       // veil: how far he is gone (x), and whether whoever looks is allowed to see where he is (y): then his outline stays, like glass
+        if (veil.x > 0.) { float stays = mix(1., veil.y * (.10 + .84 * pow(1. - max(dot(n, v), 0.), 1.5)), veil.x); if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) >= stays) discard; }
       #endif
       #ifdef PICTURE
         vec4 pic = texture2D(picture, vUv); gloss = .22;
@@ -363,13 +366,16 @@ const Look = (() => {
       c += rimCol * rim * pow(1. - max(dot(n, v), 0.), 2.6) * smoothstep(-.22, -.02, dot(n, v)) * (.35 + .65 * max(n.y * .5 + .5, 0.)) * mix(1., .09 + .91 * clamp(glow * 3., 0., 1.), night);      // that soft edge is daylight: at night only what glows by itself keeps it
       c += alb * glow;
       c += rimCol * safe * (.25 + pow(1. - max(dot(n, v), 0.), 1.6) * 1.6);
+      #ifdef PERSON
+        c = mix(c, c * .35 + rimCol * .55 + .12, veil.x * veil.y * .75);
+      #endif
       #if defined(PICTURE) && !defined(FILLED)
         gl_FragColor = vec4(show(mist(c)), pic.a);
       #else
         gl_FragColor = vec4(show(mist(c)), 1.);
       #endif
     }`, {
-    extra: { marks: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 0, 0)) }, markCol: { value: [V3(), V3(), V3()] }, rim: { value: o.rim ?? .25 }, rimCol: { value: V3(...(o.rimCol || [.75, .95, .9])) }, glow: { value: o.glow || 0 }, safe: { value: 0 }, team: { value: new THREE.Vector4(0, 0, 0, 0) }, picture: { value: o.picture || null }, ...o.share },
+    extra: { marks: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 0, 0)) }, markCol: { value: [V3(), V3(), V3()] }, rim: { value: o.rim ?? .25 }, rimCol: { value: V3(...(o.rimCol || [.75, .95, .9])) }, glow: { value: o.glow || 0 }, safe: { value: 0 }, team: { value: new THREE.Vector4(0, 0, 0, 0) }, picture: { value: o.picture || null }, veil: { value: new THREE.Vector2(0, 0) }, ...o.share },
     defines: { ...(o.person ? { PERSON: 1 } : {}), ...(o.marked ? { MARKED: 1 } : {}), ...(o.fur ? { FUR: 1 } : {}), ...(o.scales ? { SCALES: Number(o.scales).toFixed(1), BUMP: (o.bump || .0016).toFixed(5) } : {}), ...(o.picture ? { PICTURE: 1 } : {}), ...(o.filled ? { FILLED: 1 } : {}), ...(o.tinted ? { TINTED: 1 } : {}) },
     transparent: !!o.picture && !o.filled, side: o.both ? THREE.DoubleSide : THREE.FrontSide,
     ...(o.picture && !o.filled ? { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 } : {}),

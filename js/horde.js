@@ -42,7 +42,7 @@ const Horde = (() => {
   function over() { if (!on) return; on = false; phase = ''; Slobber.clear(); Pack.end(); Goods.end(); Poop.end(); Spray.end(); Pits.end(); Crew.end(); Shades.set([]); cans = 0; mired = 0; mire = null; stung = 9; $('bitten').style.opacity = 0; if (you) you.rooted = false; document.body.classList.remove('horde', 'ghost'); if (you) { you.hopper = null; you.endless = false; you.boost = 1; you.body.spring = 1; you.down = false; } for (const s of [0, 1, 2]) { Look.U.who.value[s].w = 0; Look.U.push.value[s].w = 0; } }
   const once = (key, parts, sec = 3, times = 1) => { if ((said[key] = (said[key] || 0) + 1) <= times) Screen.say(parts, sec); };
   function bite(dog, amount, push, ring, how) {
-    if (Game.state !== 'play' || you.safe > 0 || hp <= 0 || you.down || phase === 'won' || Spray.covers(you.body.x, you.body.z)) return; const n = Math.round((amount ?? dog.breed.bite) * lv.bite), b = you.body; hp = Math.max(0, hp - n); you.safe = HORDE.safe; you.flinch = 1; stats.bites++; pulse('life'); stung = 0; sting = clamp(.55 + n / 28, .78, 1);
+    if (Game.state !== 'play' || you.safe > 0 || hp <= 0 || you.down || you.flies || you.warp > 0 || phase === 'won' || Spray.covers(you.body.x, you.body.z)) return; const n = Math.round((amount ?? dog.breed.bite) * lv.bite), b = you.body; hp = Math.max(0, hp - n); you.safe = HORDE.safe; you.flinch = 1; stats.bites++; pulse('life'); stung = 0; sting = clamp(.55 + n / 28, .78, 1);
     Screen.hurtFrom(dog.body.x, dog.body.z, dog.tint); if (how === 'kiss') { Slobber.hit(T.goo); if (T.goo) Screen.goggleSplat('#74D62A', 1.25); else Sound.play.slurp(); } else ring ? Sound.play.hurt() : Sound.play.bite?.(); Game.jolt(dog.boss ? 1 : .7); if (push && mire) unstick(true); if (push) { const k = ring ? 3.5 : 8.5; b.vx += push.x * k; b.vz += push.z * k; if (!ring) { b.vy = 4.2; b.on = false; } }
     if (hp <= 0) return Crew.on ? goDown() : SHOW.lost();
     if (dog.boss) Screen.say([[`${dog.name} `, dog.tint], how === 'kiss' ? `${T.kiss} −${n}` : ring ? `knocked you off your feet! −${n}` : `got you! −${n}`], how === 'kiss' ? 2.4 : 1.8); else if (hp <= 30) once('low', [['Health is low! ', '#FF6B5E'], 'Find a med kit: they are the crosses on the map.'], 3.5, 2); else once('bit', [['Chomp! ', dog.tint], 'Bites cost health. Med kits give it back.'], 3.2);
@@ -82,7 +82,7 @@ const Horde = (() => {
   function called() { const n = (level === 'hard' ? 3 : 2) + many() - 1; for (let i = 0; i < n; i++) Pack.send(null, you, 15, 30); happens('called'); }
   function bossHit() { pulse('boss'); }
   function beaten(m) { for (const d of Pack.out) d.leave(); happens('beaten', m); }
-  function dodged() { once('dodge', [['Nice jump!', GOLD]], 1.4, 2); }
+  function dodged() { if (!you.flies && !you.perch && !you.warp) once('dodge', [['Nice jump!', GOLD]], 1.4, 2); }
   function fizzled() { once('fizz', [T.fizz], 2.2); }
   const names = l => l.map(f => f.name).join(' or '), near = (f, r = 2.4) => Math.hypot(f.body.x - you.body.x, f.body.z - you.body.z) < r && Math.abs(f.body.y - you.body.y) < 2;
   function goDown() { if (mire) unstick(); you.down = you.rooted = true; you.rise = 0; const up = Crew.team.filter(f => f !== you && !f.down); Screen.say(up.length ? [['You’re down! ', GOLD], `${names(up)} can get you up.`] : [[T.pile + ' ', GOLD]], 3); }
@@ -102,7 +102,7 @@ const Horde = (() => {
   function together(dt) {
     if (!you.rooted) elbows(dt); was.x = you.body.x; was.z = you.body.z;
     if (you.down) { const f = Crew.team.find(f => f !== you && !f.down && near(f)) || null; you.rise += dt / HORDE.together.down[level] * (f ? HORDE.together.help : 1); set('help', f ? f.name : '', v => { $('downwho').textContent = v ? `${v} is getting you up` : 'You’re down!'; }); if (you.rise >= 1) getUp(f); }
-    you.hp = hp; you.ghost = !!power.ghost; if (Crew.guest) return;
+    you.hp = hp; you.ghost = !!power.ghost || Gifts.hides(you); if (Crew.guest) return;
     flat = Crew.team.every(f => f.down) ? flat + dt : 0; if (flat > .6 && phase !== 'peace') happens('lost');
   }
   function without(f) {
@@ -132,7 +132,7 @@ const Horde = (() => {
   };
   function news(what, a) { if (!on) return; if (SHOW[what]) SHOW[what](...a); else if (HEAR[what]) HEAR[what](...a); else Pack.heard(what, a); }
   function stepped(pile) {
-    if (mire || you.down || phase === 'lost' || phase === 'won' || Game.state !== 'play') return false; mired = lv.stuck; mire = pile; you.rooted = true; stats.poops++; Sound.play.squish?.(); Game.jolt(.3); pileNews('trod', pile);
+    if (mire || you.down || you.flies || you.warp > 0 || phase === 'lost' || phase === 'won' || Game.state !== 'play') return false; mired = lv.stuck; mire = pile; you.rooted = true; stats.poops++; Sound.play.squish?.(); Game.jolt(.3); pileNews('trod', pile);
     Screen.say([['Ew! ', MUCK], `${T.poop} You are stuck!`], 2.2); return true;
   }
   const pileNews = (what, p) => { const i = Poop.piles.indexOf(p); Crew.guest ? Crew.ask(what, i) : Crew.tell(what, i, you.slot); };
@@ -176,7 +176,7 @@ const Horde = (() => {
       if (mire && ((mired -= dt) <= 0 || p)) unstick(); if (mire) { b.vx = (mire.x - b.x) * 9; b.vz = (mire.z - b.z) * 9; }
       you.endless = !!power.endless; you.hopper = Math.floor(fill); you.boost = power.speed ? 1.45 : 1; b.spring = p ? 1.3 : power.speed ? 1.1 : 1; document.body.classList.toggle('ghost', !!power.ghost);
     }
-    Pits.tick(dt, cam, [...(Crew.on ? Crew.team.map(f => f.body) : [b]), ...Pack.list.map(a => a.body)], 24); Goods.tick(dt, you, cam, Game.time, play && phase !== 'lost'); Poop.tick(dt, you, cam, Game.time, play && phase !== 'lost' && phase !== 'won'); Spray.tick(dt, cam); Pack.tick(dt, you, play && phase !== 'lost' && phase !== 'won', Goods.lure, !!power.ghost); Shades.set(Pack.shades()); hud(); if (Crew.on && !Crew.guest) Crew.tick(dt);
+    Pits.tick(dt, cam, [...(Crew.on ? Crew.team.map(f => f.body) : [b]), ...Pack.list.map(a => a.body)], 24); Goods.tick(dt, you, cam, Game.time, play && phase !== 'lost'); Poop.tick(dt, you, cam, Game.time, play && phase !== 'lost' && phase !== 'won'); Spray.tick(dt, cam); Pack.tick(dt, you, play && phase !== 'lost' && phase !== 'won', Goods.lure, !!power.ghost || Gifts.hides(you)); Shades.set(Pack.shades()); hud(); if (Crew.on && !Crew.guest) Crew.tick(dt);
   }
   function lead(dt) {
     if (phase === 'horde') {
@@ -211,7 +211,7 @@ const Horde = (() => {
     set('cans', `${cans}${Controls.kind}`, () => { $('spray').hidden = !cans; $('spraykey').textContent = Controls.kind === 'pad' ? 'LB' : 'R'; $('tspray').hidden = !cans; });
     set('hp', Math.ceil(hp), v => { $('lifebar').style.width = `${v / HORDE.health * 100}%`; $('lifenum').textContent = v; $('life').dataset.how = v <= 25 ? 'low' : v <= 50 ? 'mid' : 'good'; $('life').setAttribute('aria-label', `Health: ${v} of ${HORDE.health}`); });
     set('toys', toys.join(',') + Controls.kind, () => { const n = toys.length; $('toys').hidden = !n; $('toyn').textContent = `×${n}`; $('toykey').textContent = Controls.kind === 'pad' ? 'RB' : 'E'; $('ttoy').hidden = !n; $('ttoyn').textContent = n; });
-    const keys = Object.keys(power); set('powers', keys.join(','), () => { $('powers').replaceChildren(...keys.map(k => { const d = document.createElement('div'); d.className = 'pw'; d.id = 'pw-' + k; d.style.setProperty('--c', Goods.KIND[k].hex); d.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg><span>${POWER[k].name}</span><i><b></b></i>`; return d; })); });
+    const keys = Object.keys(power); set('powers', keys.join(','), () => { $('powers').replaceChildren(...keys.map(k => { const d = document.createElement('div'); d.className = 'pw'; d.id = 'pw-' + k; d.style.setProperty('--c', Goods.KIND[k].hex); d.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg><span>${POWER[k].name}</span><i><b></b></i>`; return d; }), $('gift')); });
     for (const k of keys) { const e = $('pw-' + k); if (e) { e.querySelector('b').style.width = `${clamp(power[k] / HORDE.powerLasts[k]) * 100}%`; e.classList.toggle('late', power[k] < 3); } }
   }
   function finish(win, clock = Game.clock, tough = Pack.marley ? Pack.marley.hp : -1, to = left) {
