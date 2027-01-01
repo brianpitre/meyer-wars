@@ -10,8 +10,8 @@ const Screen = (() => {
     $('levels').replaceChildren(...Object.entries(RANK).map(([k, w]) => { const b = el('button', '', w); b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.level = k; b.onclick = () => on.level(k); return b; }));
     $('maps').replaceChildren(...Object.values(maps).map(m => { const b = el('button', '', m.name); b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.map = m.key; b.onclick = () => on.map(m.key); return b; }));
     const hint = (id, list) => $(id).replaceChildren(...list.map(([keys, what]) => { const s = el('span'); for (const k of keys) { const b = el('kbd', /^[ABXY]$/.test(k) ? 'x' + k : '', k); s.append(b); } s.append(what); return s; }));
-    hint('padtips', [[['A'], 'Play'], [['D-pad'], 'Player and level'], [['LB', 'RB'], 'Game'], [['View'], 'How to play'], [['Y'], 'Play together']]); hint('endtips', [[['A'], 'Play again'], [['B'], 'Change player']]);
-    $('play').onclick = on.play; $('again').onclick = on.again; $('change').onclick = on.change; $('how').onclick = on.how; $('mute').onclick = on.mute; $('full').onclick = on.full; $('pause').onclick = on.pause; $('offer').onclick = on.use; $('pair').onclick = on.pair; if (!document.documentElement.requestFullscreen) show('full', false);
+    hint('padtips', [[['A'], 'Play'], [['D-pad'], 'Player and level'], [['LB', 'RB'], 'Game'], [['View'], 'How to play'], [['Y'], 'Play together']]); hint('endtips', [[['A'], 'Play again'], [['B'], 'Main menu']]);
+    $('play').onclick = on.play; $('again').onclick = on.again; $('home').onclick = on.home; $('how').onclick = on.how; $('mute').onclick = on.mute; $('full').onclick = on.full; $('pause').onclick = on.pause; $('offer').onclick = on.use; $('pair').onclick = on.pair; if (!document.documentElement.requestFullscreen) show('full', false);
     for (const id of ['names', 'levels', 'maps']) $(id).onkeydown = e => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); const l = [...$(id).children], b = l[(l.indexOf(document.activeElement) + d + l.length) % l.length]; b.focus(); b.click(); };
   }
   let blotFor = '';
