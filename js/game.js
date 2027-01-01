@@ -94,7 +94,7 @@ const Game = (() => {
     let best = null, score = -1; for (let k = 0; k < 40; k++) { const [a, b, c] = shuffle(Here.STARTS), d = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]), s = Math.min(d(a, b), d(a, c), d(b, c) * 1.2) + Math.random() * 12; if (s > score) { score = s; best = [a, b, c]; } }
     if (SETTINGS.camper) keep(mine('camp'), Camp.move(R, best.map(([x, z]) => ({ x, z })), saved[mine('camp')] ?? -1)); else if (Camp.on) Camp.show(false);
     [you, ...others].forEach((f, i) => { const [x, z] = best[i], p = Paths.spot(Paths.near(x, Here.ground(x, z), z)); f.home = p; f.body.put(p.x, p.y, p.z); f.yaw = Math.atan2(Here.MIDDLE[0] - p.x, Here.MIDDLE[1] - p.z); f.pitch = 0; f.brain = f === you ? (G.robot ? new Brain(f, G, lvOf(LEVELS[G.robot] ? G.robot : 'medium')) : null) : new Brain(f, G, lvOf(level)); });
-    if (Net.host) { const f = G.fighters[Net.seat]; f.net = true; f.brain = null; }
+    if (Net.host) for (const i of Net.mates) { const f = G.fighters[i]; f.net = true; f.brain = null; }
     hideGuns(); ready('count'); G.count = 3.6; G.said = 4; Screen.score(G.fighters, you); Screen.gun(you);
     if (Net.host) Net.go({ at: G.fighters.map(f => [f.home.x, f.home.y, f.home.z, f.yaw]), camp: Camp.on ? Camp.here : -1, guns: G.hidden.filter(h => !h.gone).map(h => [h.id, h.spot]) });
   }
@@ -106,6 +106,10 @@ const Game = (() => {
     ready('count'); G.count = 3.6; G.said = 4; Screen.score(G.fighters, you); Screen.gun(you);
   }
   function netLost(why, met) { if (['count', 'play', 'over', 'pause', 'end'].includes(G.state)) { if (G.state === 'pause' || G.soft) resume(); toTitle(); } for (const f of G.fighters) f.net = false; if (G.state === 'title') show(); if (why) Together.lost(why, met); }
+  function netLeft(i) {
+    const f = G.fighters[i]; if (!['count', 'play', 'over'].includes(G.state)) return; if (Net.host) { f.net = false; if (!f.out) f.brain = new Brain(f, G, lvOf(level)); }
+    if (G.state !== 'over') Screen.say([colored(f), f.out ? ' left the match.' : ' left. The computer plays for him now.'], 3.4);
+  }
   function ready(state) {
     you.person.group.visible = false; Hands.dress(you.guy); Hands.hold('rookie'); G.state = state; G.clock = 0; pings = []; attacker = null; slow = 1; slowFor = 0; shake = 0; zoom = 0; kickUp = 0; bobAt = 0; Q.sum = Q.n = 0; Q.skip = 45; Screen.mode('play'); Screen.offer('', ''); Sound.mood = 'match'; Controls.live = true; Controls.grab(); document.activeElement?.blur?.();
   }
@@ -298,7 +302,7 @@ const Game = (() => {
     const danger = G.state !== 'play' ? 0 : Horde.on ? Horde.danger : Math.max(0, ...G.fighters.map(f => f.brain && f !== you && !f.out && f.brain.target === you ? { fight: 1, chase: .6, cover: .7, search: .35 }[f.brain.state] || 0 : 0)); Sound.tick(dt, cam.position.x, cam.position.z, G.state === 'play' || G.state === 'count' ? you.yaw : G.state === 'zap' ? cam.rotation.y + Math.PI : Math.PI, danger, Camp.on ? Camp.grill : null);
   }
   function pollPad(dt) { if (G.state !== 'play') Controls.read(dt); }
-  Object.defineProperties(G, Object.getOwnPropertyDescriptors({ start, begin, step, draw, toTitle, goTo, stage, choose, pause, resume, tag, shoot, take, put, hideGuns, theEnd, oops, netBegin, netShot, netEnd, netLost, get picked() { return pickd; }, get zapT() { return zapT; }, get zapped() { return zapped; }, get you() { return you; }, set you(v) { you = v; }, get level() { return level; }, set level(v) { rank(v); }, get rank() { return ranked(); }, get rankName() { return RANK[ranked()]; }, get night() { return World.night; }, get R() { return R; }, get S() { return S; }, get zoom() { return zoom; }, get quality() { return Q; }, get pill() { return pill; }, get saved() { return saved; }, get won() { return won; }, set won(v) { won = v; }, keep, mine, flash, viewOf, project, cheap, alone, jolt: v => { shake = Math.max(shake, v); } }));
+  Object.defineProperties(G, Object.getOwnPropertyDescriptors({ start, begin, step, draw, toTitle, goTo, stage, choose, pause, resume, tag, shoot, take, put, hideGuns, theEnd, oops, netBegin, netShot, netEnd, netLeft, netLost, get picked() { return pickd; }, get zapT() { return zapT; }, get zapped() { return zapped; }, get you() { return you; }, set you(v) { you = v; }, get level() { return level; }, set level(v) { rank(v); }, get rank() { return ranked(); }, get rankName() { return RANK[ranked()]; }, get night() { return World.night; }, get R() { return R; }, get S() { return S; }, get zoom() { return zoom; }, get quality() { return Q; }, get pill() { return pill; }, get saved() { return saved; }, get won() { return won; }, set won(v) { won = v; }, keep, mine, flash, viewOf, project, cheap, alone, jolt: v => { shake = Math.max(shake, v); } }));
   return G;
 })();
 Game.start().catch(e => { console.error(e); trouble('The game would not start in this browser. Try the newest Chrome, Safari or Edge.'); });

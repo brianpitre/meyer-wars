@@ -16,13 +16,13 @@ It plays on a computer, a tablet or a phone, with a mouse and keyboard, a touch 
 
 Each one comes in Easy, Medium, Hard and Night. Night is Hard after dark: lamps, lit windows and the grill are the only bright spots, and nobody sees far.
 
-## Two players
+## Two or three players
 
-Play Jungle or Neighborhood with somebody else, each on your own device. One of you presses **Play together** and hosts, and gets a code of four letters. The other one joins with it. It's everybody for themselves, and the computer plays the third one.
+Play Jungle or Neighborhood together, each on your own device. One of you presses **Play together** and hosts, and gets a code of four letters. The others join with it. It's everybody for themselves, and if there are only two of you, the computer plays the third one.
 
 The same Wi-Fi is the easiest. Two different homes should work too, unless one of the networks doesn't allow it.
 
-The two devices talk to each other directly, so each of them learns the other's network address. A small service only introduces them: it remembers a code for ten minutes at most, and nothing about you or the match.
+The other devices talk to the host's directly, so the host's device and each of theirs learn each other's network address. A small service only introduces them: it remembers a code for ten minutes at most, and nothing about you or the match.
 
 ## How to play
 
