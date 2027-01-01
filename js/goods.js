@@ -13,12 +13,15 @@ const Goods = (() => {
   };
   const TOYS = ['ball', 'bone', 'chicken'], POWERS = ['speed', 'strength', 'ghost', 'endless'], MORE = ['kit', 'ball', 'kit', 'bone', 'spray'], EXTRA = [0, 0, 2, 5];
   let scene, shapes = null, looks, items = [], alone = [], more = [], thrown = {}, lures = [], on = {}, built = false;
+  let box = null;
+  function kitShape() {
+    if (box) return box; const W = '#F2EFE8', RED = '#D5322C', STEEL = '#B9BDC2', DARK = '#2E3033', m = new Mold(); m.add(SHAPE.box(.30, .22, .12, .018), null, W, { gloss: .35 }); m.add(SHAPE.box(.304, .007, .124, .002), place(0, .075, 0), '#A4A7AA', { gloss: .3 });
+    for (const s of [1, -1]) { m.add(SHAPE.box(.046, .15, .004, .001), place(0, -.02, s * .062), RED, { gloss: .4 }); for (const e of [1, -1]) m.add(SHAPE.box(.052, .046, .004, .001), place(e * .049, -.02, s * .062), RED, { gloss: .4 }); }
+    for (const e of [1, -1]) { m.add(SHAPE.box(.03, .04, .008, .002), place(e * .10, .075, .064), STEEL, { gloss: .6 }); m.add(SHAPE.box(.022, .012, .03, .002), place(e * .07, .116, 0), DARK, { gloss: .3 }); }
+    m.add(SHAPE.pipe([[-.07, .122, 0], [-.062, .15, 0], [-.03, .168, 0], [.03, .168, 0], [.062, .15, 0], [.07, .122, 0]], .008, 24, 8), null, DARK, { gloss: .3 }); return box = m.geometry();
+  }
   function make() {
-    const W = '#F2EFE8', RED = '#D5322C', STEEL = '#B9BDC2', DARK = '#2E3033', side = { rz: Math.PI / 2 }, out = {};
-    { const m = new Mold(); m.add(SHAPE.box(.30, .22, .12, .018), null, W, { gloss: .35 }); m.add(SHAPE.box(.304, .007, .124, .002), place(0, .075, 0), '#A4A7AA', { gloss: .3 });
-      for (const s of [1, -1]) { m.add(SHAPE.box(.046, .15, .004, .001), place(0, -.02, s * .062), RED, { gloss: .4 }); for (const e of [1, -1]) m.add(SHAPE.box(.052, .046, .004, .001), place(e * .049, -.02, s * .062), RED, { gloss: .4 }); }
-      for (const e of [1, -1]) { m.add(SHAPE.box(.03, .04, .008, .002), place(e * .10, .075, .064), STEEL, { gloss: .6 }); m.add(SHAPE.box(.022, .012, .03, .002), place(e * .07, .116, 0), DARK, { gloss: .3 }); }
-      m.add(SHAPE.pipe([[-.07, .122, 0], [-.062, .15, 0], [-.03, .168, 0], [.03, .168, 0], [.062, .15, 0], [.07, .122, 0]], .008, 24, 8), null, DARK, { gloss: .3 }); out.kit = m.geometry(); }
+    const W = '#F2EFE8', RED = '#D5322C', STEEL = '#B9BDC2', DARK = '#2E3033', side = { rz: Math.PI / 2 }, out = { kit: kitShape() };
     { const m = new Mold(); m.add(SHAPE.slab(s => { s.moveTo(.03, .18); s.lineTo(-.09, -.02); s.lineTo(-.01, -.02); s.lineTo(-.05, -.18); s.lineTo(.09, .04); s.lineTo(.01, .04); s.lineTo(.08, .18); s.closePath(); }, .05, .008), null, '#FFD23F', { gloss: .5 }); out.speed = m.geometry(); }
     { const m = new Mold(); m.add(SHAPE.cyl(.014, .014, .36, 14), place(0, 0, 0, side), STEEL, { gloss: .6 });
       for (const s of [1, -1]) { m.add(SHAPE.cyl(.085, .085, .03, 30), place(s * .105, 0, 0, side), '#2B2D31', { gloss: .3 }); m.add(SHAPE.cyl(.066, .066, .028, 30), place(s * .135, 0, 0, side), RED, { gloss: .35 }); m.add(SHAPE.cyl(.024, .024, .014, 14), place(s * .157, 0, 0, side), STEEL, { gloss: .6 }); } out.strength = m.geometry(); }
@@ -131,5 +134,5 @@ const Goods = (() => {
   }
   const pings = () => items.filter(i => !i.gone && !i.K.power && !i.K.spray).map(i => i.K.toy ? { x: i.x, z: i.z, t: 3, hex: i.K.hex } : { x: i.x, z: i.z, t: 3, hex: '#FFFFFF', mark: '+', ink: '#D5322C' });
   const near = (x, z) => lures.reduce((p, t) => !p || Math.hypot(t.x - x, t.z - z) < Math.hypot(p.x - x, p.z - z) ? t : p, null);
-  return { build, begin, end, tick, toss, throwOut, rest, here, gone, all, near, holds, pings, inCamp, KIND, TOYS, POWERS, get lure() { return lures[0] || null; }, get lures() { return lures; }, get items() { return items; }, get built() { return built; }, get shapes() { return shapes; } };
+  return { build, begin, end, tick, toss, throwOut, rest, here, gone, all, near, holds, pings, inCamp, kitShape, KIND, TOYS, POWERS, get lure() { return lures[0] || null; }, get lures() { return lures; }, get items() { return items; }, get built() { return built; }, get shapes() { return shapes; } };
 })();

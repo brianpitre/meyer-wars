@@ -6,6 +6,8 @@ const SETTINGS = {
   freeForAll: false,
   hiddenGuns: 4,
   gunsComeBack: 25,
+  medKits: 3,
+  medKitHeals: 1,
   camper: true,
   difficulty: 'medium',
   hintCosts: 30,
@@ -49,19 +51,21 @@ const MARLEY = { kind: 7, name: 'Marley', tint: '#C9B79C', big: 6, charge: 22, w
 const RANK = { easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Night' };
 const onRank = name => (name === RANK.expert ? 'at ' : 'on ') + name;
 const LEVELS = {
-  easy:   { react: 1.25, hit: .08, see: 28, burst: [1, 3], rest: [1.4, 2.5], speed: .74, dodge: .10, hunt: .15, breath: 6, team: false, star: .35 },
-  medium: { react: .70,  hit: .12, see: 38, burst: [2, 4], rest: [.8, 1.7],  speed: .88, dodge: .45, hunt: .35, breath: 4, team: true, star: .65 },
-  hard:   { react: .40,  hit: .20, see: 52, burst: [3, 6], rest: [.4, 1.0],  speed: 1.0, dodge: .85, hunt: .8,  breath: 1.5, team: true, star: .9 },
+  easy:   { react: 1.25, hit: .08, see: 28, burst: [1, 3], rest: [1.4, 2.5], speed: .74, dodge: .10, hunt: .15, breath: 6, team: false, star: .35, kits: false },
+  medium: { react: .70,  hit: .12, see: 38, burst: [2, 4], rest: [.8, 1.7],  speed: .88, dodge: .45, hunt: .35, breath: 4, team: true, star: .65, kits: true },
+  hard:   { react: .40,  hit: .20, see: 52, burst: [3, 6], rest: [.4, 1.0],  speed: 1.0, dodge: .85, hunt: .8,  breath: 1.5, team: true, star: .9, kits: true },
 };
 const GIFT = {
   on: true,
   secs: 30,
+  each: 1,
   first: 7,
   back: 24,
   out: { match: 2, horde: [1, 1, 2, 3] },
   far: 9,
   hole: { far: 18, again: 1.2 },
   fly: { speed: 9.5, climb: 5.5, fall: 5.5, high: 13 },
+  glass: { bend: .24, middle: .40, stir: 1.2, shine: .40, faint: 1.6, shadow: .22, far: 85, spark: .9, seen: 9, loud: 1.7, notice: .45 },
 };
 const GUYS = [
   { name: 'Ethan', paint: '#1E9BFF', gift: 'hole', tall: 1.029, build: .85, broad: 1.055, facts: { shoes: 'sneakers', hair: 'brown', cloth: 'tan', hand: 'right', hat: false, legs: 'long', glasses: false }, holds: 'cup',

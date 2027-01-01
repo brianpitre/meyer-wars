@@ -1,5 +1,5 @@
 const Net = (() => {
-  const VERSION = 5, MOST = 2, RATE = 1 / 30, r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
+  const VERSION = 6, MOST = 2, RATE = 1 / 30, r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
   const N = { on: false, host: false, guest: false, peers: [], seat: -1, met: false, lead: false, ready: false, seen: [], ice: [{ urls: 'stun:stun.cloudflare.com:3478' }], sent: 0, heard: 0, lag: -1, note: '', tell() {} };
   const OLD = 'The screens have different versions of the game. Reload all of them and try again.', FULL = 'That game already has all its players.', LATE = 'That game has already started. Ask for a new code when it is over.', nap = ms => new Promise(r => setTimeout(r, ms));
   let since = 0, told = []; const peers = N.peers, met = () => peers.filter(p => p.met), sum = () => { N.met = met().length > 0; N.ready = N.met && met().every(p => p.ready); };
@@ -66,6 +66,7 @@ const Net = (() => {
     g(d) { if (!N.guest) return; const h = Game.hidden.find(h => h.id === d[0]); if (!h) return; if (d[2] >= 0) Game.take(F(d[2]), h, true); else Game.put(h, d[1] < 0 ? null : d[1]); },
     k(d, p) { if (!N.host) return; const h = Game.hidden.find(h => h.id === d[0]), f = F(p.seat); if (h && !h.gone && f && !f.out && Game.state === 'play' && Math.hypot(h.x - f.body.x, h.z - f.body.z) < 2.6) Game.take(f, h); },
     b(d) { if (!N.guest) return; if (d.length > 2) Gifts.told(...d); else Gifts.got(...d); },
+    m(d) { if (N.guest) MedKits.got(d[0], d[1]); },
     h(d, p) { const f = F(d[0]); if (!f || !f.net || N.host && d[0] !== p.seat || !MATCH.includes(Game.state)) return; Gifts.warp(f, d.slice(1, 4), { x: d[4], y: d[5], z: d[6], yaw: d[7] }); if (N.host) pass('h', d, p); },
     e(d) { if (N.guest) Game.netEnd(F(d[0]), F(d[1])); },
     d(d) { if (N.guest) Crew.picture(d); },
@@ -94,7 +95,8 @@ const Net = (() => {
     took: (f, h) => send('g', [h.id, -1, f.slot]),
     put: h => send('g', [h.id, h.gone ? -1 : h.spot, -1]),
     want: h => send('k', [h.id]),
-    star: (s, f) => send('b', f ? [s.i, f.slot] : [s.i, r2(s.x), r2(s.y), r2(s.z)]),
+    medKit: (k, f) => send('m', [k.i, f.slot]),
+    star: (s, f, out) => send('b', out ? [s.i, -1] : f ? [s.i, f.slot] : [s.i, r2(s.x), r2(s.y), r2(s.z)]),
     hole: (f, at, to) => send('h', [f.slot, ...at.map(r2), r2(to.x), r2(to.y), r2(to.z), r3(to.yaw)]),
     over: (winner, by) => send('e', [winner.slot, by.slot]),
     picture: d => send('d', d, false),

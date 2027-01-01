@@ -28,7 +28,7 @@ const Pack = (() => {
   class Mutt extends Strays.Animal {
     constructor(key, c = 'dogs') {
       const B = CASTS[c].breeds[key], d = CASTS[c].body(B, key), S = d.size; super(d, B.name, B.tint, clamp(.22 * S, .16, .30), .72 * S, .46 * S);
-      this.key = key; this.breed = B; this.voice = B.voice || key; this.rasp = c === 'dinos' ? 1 : 0; this.S = S; this.deep = clamp(S ** -1.15, .6, 1.7); this.seed = Math.random() * 9; this.reach = .22 * S; this.state = 'off'; this.gone = true; this.took = 0; this.births = 0;
+      this.key = key; this.breed = B; this.voice = B.voice || key; this.rasp = c === 'dinos' ? (B.web ? 2 : 1) : 0; this.S = S; this.deep = clamp(S ** -1.15, .6, 1.7); this.seed = Math.random() * 9; this.reach = .22 * S; this.state = 'off'; this.gone = true; this.took = 0; this.births = 0;
     }
     get name() { const n = this.need; return n > 0 && !this.beat ? `${this.called} · ${n} more` : this.called; } set name(v) { this.called = v; }
     get takes() { return this.breed.hits * tough; }
@@ -264,10 +264,10 @@ const Pack = (() => {
     }
     grow(S) { super.grow(S); const k = this.k; this.body.r = clamp(.17 * k, .17, .7); this.body.high = Math.max(.14, .11 * k); this.mid = .066 * k; }
     tell() { cry('gurgle', this.body.x, this.body.z); }
-    call() { cry('bark', this.body.x, this.body.z, this.spec.voice, 0); }
+    call() { cry('bellow', this.body.x, this.body.z); }
     smooch() { Sound.play.lick(); }
     roar() { this.call(); }
-    tread() { cry('land', this.body.x, this.body.z, .5); }
+    tread(k = 1) { cry('tread', this.body.x, this.body.z, k); }
     leap() { cry('jump', this.body.x, this.body.z); }
     smash(t) { cry('stomp', t.x, t.z); }
     move(dt, face = null, swift = 8, jump = false) {
@@ -312,7 +312,7 @@ const Pack = (() => {
   }
   const HIGH = 24, PERCH = { easy: 3.0, medium: 2.5, hard: 2.1 }, LOCK = .85, FALLS = .5, SHOTS = { easy: 1, medium: 2, hard: 3 }, LEADS = [.55, .1, .95], AFTER = 2.2, rankOf = () => lv === HORDE.levels.easy ? 'easy' : lv === HORDE.levels.medium ? 'medium' : 'hard';
   class Weaver extends Boss {
-    constructor(spec, d) { super(spec, d); this.rasp = 1; this.silk = true; this.strides = true; this.lobs = true; this.pace = [2.2, 6.8, 4.6]; this.headAt = .30; this.zipped = -99; this.fall = 0; this.below = 0; this.body.floor = function (up) { return Math.max(Walk.floor(this.x, this.z, this.y + up, .2, true), Here.WATER - .05); }; }
+    constructor(spec, d) { super(spec, d); this.rasp = 2; this.silk = true; this.strides = true; this.lobs = true; this.pace = [2.2, 6.8, 4.6]; this.headAt = .30; this.zipped = -99; this.fall = 0; this.below = 0; this.body.floor = function (up) { return Math.max(Walk.floor(this.x, this.z, this.y + up, .2, true), Here.WATER - .05); }; }
     grow(S) { super.grow(S); const k = this.k; this.body.r = clamp(.14 * k, .14, .7); this.body.high = clamp(.40 * S, .14, 2.2); this.mid = .30 * S; }
     fresh(p, yaw, hp) { super.fresh(p, yaw, hp); this.zipped = -99; this.fall = this.below = 0; this.hop = 9; this.be('dangle', 9); this.woof = 0; }
     tell() { cry('hiss', this.body.x, this.body.z); }

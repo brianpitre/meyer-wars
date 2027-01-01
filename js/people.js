@@ -25,7 +25,7 @@ const People = (() => {
       this.share = { marks: { value: Array.from({ length: 7 }, () => new THREE.Vector4(0, 0, 0, 0)) }, markCol: { value: Array.from({ length: 7 }, () => V3()) }, safe: { value: 0 }, veil: { value: new THREE.Vector2(0, 0) }, team: { value: guy.paint ? new THREE.Vector4(...Mold.lin(guy.paint), .72) : new THREE.Vector4(0, 0, 0, 0) }, rimCol: { value: guy.paint ? V3(...Mold.lin(shadeHex(guy.paint, .35))).multiplyScalar(1.6) : V3(.75, .95, .9) } };
       const o = { person: true, marked: true, rim: .20, share: this.share }; this.faceMat = Look.toy({ ...o, picture: this.picture('calm'), filled: true });
       this.group = new THREE.Group(); this.group.matrixAutoUpdate = false; const add = (g, m, order = 0) => { const k = new THREE.SkinnedMesh(g, m); k.bind(this.skeleton, new THREE.Matrix4()); k.frustumCulled = false; k.matrixAutoUpdate = false; k.renderOrder = order; this.group.add(k); return k; };
-      const cloth = this.cloth = Look.toy(o); this.add = add; add(made.body, cloth); this.hands = made.hands.map(set => Object.entries(set).map(([k, g], i) => { const m = add(g, cloth); m.shape = k; m.visible = !i; return m; })); add(made.face, this.faceMat); add(made.front, Look.toy({ ...o, picture: made.frontPicture }), 1); if (made.back) add(made.back, Look.toy({ ...o, picture: made.backPicture }), 1); if (made.goggles) { this.goggles = add(made.goggles, Look.toy(o)); this.lens = add(made.lens, Look.glass([.6, .9, 1], .05), 7); }
+      const cloth = this.cloth = Look.toy(o); this.add = add; add(made.body, cloth); this.hands = made.hands.map(set => Object.entries(set).map(([k, g], i) => { const m = add(g, cloth); m.shape = k; m.visible = !i; return m; })); add(made.face, this.faceMat); add(made.front, Look.toy({ ...o, picture: made.frontPicture }), 1).print = true; if (made.back) add(made.back, Look.toy({ ...o, picture: made.backPicture }), 1).print = true; if (made.goggles) { this.goggles = add(made.goggles, Look.toy(o)); this.lens = add(made.lens, Look.glass([.6, .9, 1], .05), 7); }
       this.M = new THREE.Matrix4(); this.local = BONES.map(() => new THREE.Matrix4()); this.gunM = new THREE.Matrix4(); this.gunAt = new THREE.Matrix4();
       this.hits = [['head', .132, B.head], ['chest', .178, B.chest], ['belly', .160, B.hips], ['armR', .066, B.armR], ['foreR', .058, B.foreR], ['armL', .066, B.armL], ['foreL', .058, B.foreL], ['thighR', .086, B.thighR], ['shinR', .070, B.shinR], ['thighL', .086, B.thighL], ['shinL', .070, B.shinL]].map(([name, r, bone]) => ({ name, r: r * this.scale, bone, a: V3(), b: V3() }));
       this.eye = V3(); this.muzzle = V3();
@@ -36,6 +36,12 @@ const People = (() => {
     shape(i, k) { const set = this.hands[i]; if (set.length < 2) return; const m = set.find(h => h.shape === k) || set[0]; if (!m.visible) for (const h of set) h.visible = h === m; }
     carry(shape) { if (this.thing) this.group.remove(this.thing); this.thing = shape && this.add(shape, this.cloth); }
     hold(gun) { if (this.gun) this.group.remove(this.gun.object); this.gun = gun; if (gun) { gun.object.matrixAutoUpdate = false; this.group.add(gun.object); } }
+    cloak(on) {
+      const gun = on ? this.gun : null; if (on === !!this.glass && gun === this.glassGun) return; const mat = on ? this.glassy ||= Look.cloak(this.share) : null;
+      const turn = (m, on) => { if (on && !m.own) { m.own = [m.material, m.renderOrder, m.onBeforeRender]; m.material = mat; m.renderOrder = 9; m.onBeforeRender = Look.behind; } else if (!on && m.own) { [m.material, m.renderOrder, m.onBeforeRender] = m.own; m.own = null; } };
+      for (const m of this.group.children) if (m.isSkinnedMesh) { if (m.print) m.visible = !on; else turn(m, on); }
+      if (this.glassGun && this.glassGun !== gun) for (const m of this.glassGun.object.children) turn(m, false); if (gun) for (const m of gun.object.children) turn(m, true); this.glass = on; this.glassGun = gun;
+    }
     pose(s, dt) {
       const n = this.now, ease = (k, v, rate) => n[k] = n[k] === undefined ? v : damp(n[k], v, rate, dt), S = this.scale, sy = Math.sin(s.yaw), cy = Math.cos(s.yaw), vf = (s.vx || 0) * sy + (s.vz || 0) * cy, vl = (s.vx || 0) * cy - (s.vz || 0) * sy, speed = Math.hypot(vf, vl) / S;
       const run2 = ease('run', smooth(.25, 1.6, speed), 10), fast = ease('fast', clamp(speed / 7), 8), aim = ease('aim', s.aim ?? 1, 9), crouch = ease('crouch', s.crouch || 0, 11), air = ease('air', s.air || 0, 12), out = ease('out', s.out || 0, 6), into = ease('into', s.stance ? 1 : 0, 7), st = this.st = s.stance || (into > .002 ? this.st : null) || {}, pitch = ease('pitch', (s.pitch || 0) * (1 - out), 16), time = (this.t = (this.t || Math.random() * 9) + dt);
@@ -102,6 +108,7 @@ const People = (() => {
     spot(hit) { const m = new THREE.Matrix4().multiplyMatrices(this.bones[hit.bone].matrixWorld, INVERSE[hit.bone]).invert(), p = V3(hit.x, hit.y, hit.z).applyMatrix4(m); return [p.x, p.y, p.z]; }
     markAt(i, p, color, size = .085) { this.share.marks.value[i].set(p[0], p[1], p[2], size); this.share.markCol.value[i].set(...Mold.lin(color)); return p; }
     clean() { for (const m of this.share.marks.value) m.set(0, 0, 0, 0); }
+    unmark(i) { this.share.marks.value[i]?.set(0, 0, 0, 0); }
   }
   const arm = (guy, s) => Clothes.forearm(guy.look, guy.paint, s);
   return { Person, arm, make, B, BONES };

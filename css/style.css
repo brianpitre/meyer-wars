@@ -245,3 +245,10 @@ body.guest #padtips span:nth-child(1), body.guest #padtips span:nth-child(3), bo
 @media (max-height: 480px) { body.aboard:not(.mystery):not(.horde) #say { top: 90px; } }
 /* in his cabin he has no gun, so there is nothing to show for it, and nothing to press */
 body.confined #gun, body.confined #tfire, body.confined #tzoom, body.confined #tswap { display: none; }
+/* out, and watching one of the others play on (js/game.js): his name, just above the words that say what the button does next */
+#offer.low { bottom: max(14px, env(safe-area-inset-bottom)); width: max-content; max-width: 92vw; }      /* the words for it sit at the bottom edge, so that they are not on top of whoever you watch */
+body[data-input=touch].confined:not(.watching) #offer.low { bottom: 25%; }      /* in your cabin you can still walk and jump, and on a phone the buttons for that are down there */
+#watching { position: absolute; left: 50%; transform: translateX(-50%); width: max-content; max-width: 92vw; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 58px); text-align: center; font: 400 clamp(17px, 2.200vw, 24px)/1 Bungee, "Arial Black", sans-serif; text-shadow: var(--edge); }
+/* canwatch: you are out, the others play on, and the words that offer to watch them are on the screen. What does nothing for you now is put away */
+body.watching #gun, body.watching #tfire, body.watching #tzoom, body.watching #tswap, body.watching #tjump, body.watching #tduck, body.canwatch:not(.confined) #gun, body.canwatch:not(.confined) #tfire, body.canwatch:not(.confined) #tzoom, body.canwatch:not(.confined) #tswap, body.canwatch:not(.confined) #tjump, body.canwatch:not(.confined) #tduck { display: none; }
+body.watching #splats { visibility: hidden; }      /* the paint is on your goggles, not on his */

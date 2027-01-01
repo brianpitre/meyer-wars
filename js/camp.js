@@ -164,7 +164,7 @@ const Camp = (() => {
     on = true; group.visible = person.group.visible = true; fresh(); for (let k = 0; k < 3; k++) act(.3, null, null); if (renderer) { for (const m of Here.parts.low) m.visible = true; Look.bakeSun(renderer, scene); }
   }
   const lately = []; function move(renderer, away = [], from = -1) {
-    const SITES = Here.SITES; if (from >= 0 && !lately.length) lately.push(from); const far = i => away.every(p => Math.hypot(p.x - SITES[i][0], p.z - SITES[i][1]) > 10), all = SITES.map((_, i) => i), i = pick([all.filter(i => far(i) && !lately.includes(i)), all.filter(i => far(i) && i !== here), all].find(l => l.length));
+    const SITES = Here.SITES; if (from >= 0 && !lately.length) lately.push(from); const room = i => Math.min(...away.map(p => Math.hypot(p.x - SITES[i][0], p.z - SITES[i][1]))), far = i => room(i) > 10, all = SITES.map((_, i) => i), other = all.filter(i => i !== here), i = pick([all.filter(i => far(i) && !lately.includes(i)), other.filter(far), other.sort((a, b) => room(b) - room(a)).slice(0, 1), all].find(l => l.length));
     lately.push(i); while (lately.length > Math.min(6, SITES.length >> 1)) lately.shift(); go(i, renderer); return i;
   }
   let robbed = false, talk = 0, heeds = false, reach = 0, job, jobT, wait, tip, open, roll, flat, look, nod, wave, hello, scare, told, smoke, tune, mood, clean = true;

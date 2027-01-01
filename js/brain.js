@@ -5,11 +5,12 @@ class Brain extends Route {
   }
   foes() { return this.game.foesOf(this.me); }
   spot(foe) {
-    if (foe.unseen || foe.warp > 0) return 0; const me = this.me, e = me.see(), m = foe.middle(Brain.a), dx = m.x - e.x, dz = m.z - e.z, d = Math.hypot(dx, m.y - e.y, dz); if (d > this.lv.see) return 0;
+    if (foe.warp > 0) return 0; const me = this.me, e = me.see(), m = foe.middle(Brain.a), dx = m.x - e.x, dz = m.z - e.z, d = Math.hypot(dx, m.y - e.y, dz), glass = foe.unseen ? GIFT.glass : null; if (d > this.lv.see) return 0;
+    if (glass && d > glass.seen * (foe.body.speed > 3.5 || foe.lastShot < 1.2 ? glass.loud : 1)) return 0;
     const off = Math.abs(turn(me.yaw, Math.atan2(dx, dz))); if (off > (this.sees ? 1.7 : .98) && d > 2.2) return 0;
     const h = foe.see(), leaves = Hide.between(e, m), cover = foe.body.speed > 3.5 || foe.lastShot < 1.2 ? 2.6 : foe.body.crouch > .5 ? .7 : 1.5; if (leaves > cover) return 0;
     if (!Touch.clear(e, m) && !Touch.clear(e, h)) return 0;
-    return lerp(1.5, .5, d / this.lv.see) * (off < .4 ? 1.25 : .75) * (1 - .55 * leaves / cover) * (foe.body.crouch > .5 && foe.body.speed < 1 ? .6 : 1);
+    return lerp(1.5, .5, d / this.lv.see) * (off < .4 ? 1.25 : .75) * (1 - .55 * leaves / cover) * (foe.body.crouch > .5 && foe.body.speed < 1 ? .6 : 1) * (glass ? glass.notice : 1);
   }
   hear(x, y, z, by, sure = .12) {
     if (this.sees || by === this.me) return; const d = Math.hypot(x - this.me.body.x, z - this.me.body.z), off = d * sure; this.last = { x: x + (Math.random() - .5) * 2 * off, y, z: z + (Math.random() - .5) * 2 * off, vx: 0, vz: 0 }; this.target = by; this.bored = 0;
@@ -40,6 +41,7 @@ class Brain extends Route {
   wander() {
     const here = () => ({ x: 0, y: Here.DECKS ? someFloor(0, 0, Math.random) : 0, z: 0 });
     const me = this.me, g = this.game, foe = this.foes()[0], b = me.body, star = Gifts.forBrain(this); if (star && this.goTo({ x: star.x, y: star.y, z: star.z }, 'fetch')) { star.claimed = this; this.fetching = star; return; }
+    const kit = MedKits.forBrain(this); if (kit && this.goTo({ x: kit.x, y: kit.y, z: kit.z }, 'fetch')) { kit.claimed = this; this.fetching = kit; return; }
     if (me.held === 'rookie' && !(me.special && me.paint > 0)) {
       let best = null, bd = 15 + this.lv.see * .35; for (const h of g.hidden) { if (h.gone || h.claimed && h.claimed !== this) continue; const d = Math.hypot(h.x - b.x, h.z - b.z); if (d < bd && Math.random() < .7) { bd = d; best = h; } }
       if (best && this.goTo({ x: best.x, y: best.y, z: best.z }, 'fetch')) { best.claimed = this; this.fetching = best; return; }

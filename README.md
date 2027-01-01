@@ -17,21 +17,21 @@ It plays on a computer, a tablet or a phone, with a mouse and keyboard, a touch 
 
 Each one comes in Easy, Medium, Hard and Night. Night is Hard after dark: lamps, lit windows and the grill are the only bright spots, and nobody sees far.
 
-In Jungle, Neighborhood and Cruise Ship you choose how many hits it takes to tag somebody out: 1, 3, 5 or 7. Playing together, the host chooses.
+In Jungle, Neighborhood and Cruise Ship you choose how many hits it takes to tag somebody out: 1, 3, 5 or 7. Playing together, the host chooses. Three med kits lie out on the map, too. Each one wipes off one hit, and then it is gone for the rest of the match.
 
 ## Special powers
 
-In every game but Side Quest, gold stars turn up on the map. Take one, and for 30 seconds you can do something only your player can do. The front page tells you what it is.
+In every game but Side Quest, gold stars turn up on the map. Take one, and for 30 seconds you can do something only your player can do. Everybody gets his power once a round, so pick your moment. The front page tells you what it is.
 
 - One of the three **jumps through space**: he opens a hole in it, and comes out somewhere else on the map, he never knows where. He can do it again and again until his time is up.
 - One of them **flies**, and lands wherever he likes, even on a roof. He can't shoot while he is up in the air.
-- And one of them turns **invisible**, and can still shoot.
+- And one of them turns **into glass**: the others see little more than the picture behind him bending as he goes by. He can still shoot, and he can still be hit. The dogs and the dinosaurs don't see him at all.
 
 ## Two or three players
 
 Every game but Side Quest can be played together, each of you on your own device. One of you presses **Play together** and hosts, and gets a code of four letters. The others join with it.
 
-- **Jungle, Neighborhood and Cruise Ship:** everybody for themselves. If there are only two of you, the computer plays the third one. On the ship, whoever paints the passengers three times stays in his cabin until the match is over.
+- **Jungle, Neighborhood and Cruise Ship:** everybody for themselves. If there are only two of you, the computer plays the third one. On the ship, whoever paints the passengers three times stays in his cabin until the match is over. If you are out and the others play on, you can watch them, over their shoulder.
 - **Dog Horde and Dino Horde:** you are a team. More of them come, and every one of them takes double the paint with two players and triple with three, the boss too. Without any health left you are down, but not out: you get up again after a while, and much sooner with somebody beside you. It's over when all of you are down at once.
 
 The same Wi-Fi is the easiest. Two different homes should work too, unless one of the networks doesn't allow it.
@@ -59,6 +59,6 @@ Everybody starts with a basic gun that never runs out. Four stronger ones are hi
 - Slower devices get a lighter picture by themselves.
 - The butterflies are only there to look at. Paint goes right through them.
 
-The dogs, the blasts and the falling rock are old film recordings in the public domain, from the [USC Cinema and Sunset Editorial sound effects](https://archive.org/details/usc-sound-effect-archive) on archive.org. Every other sound is made by the browser while you play.
+The dogs, the dinosaurs, the bosses, the blasts and the falling rock are old film recordings in the public domain, from the [USC Cinema and Sunset Editorial sound effects](https://archive.org/details/usc-sound-effect-archive) on archive.org. Every other sound is made by the browser while you play.
 
 Plain JavaScript, with no build step, drawn with [three.js](https://threejs.org). The fonts are Bungee, Barlow Semi Condensed and Patrick Hand, from [Google Fonts](https://fonts.google.com).

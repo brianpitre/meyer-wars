@@ -293,7 +293,7 @@ const Look = (() => {
         gl_FragColor = vec4(show(mist(lit(vC.rgb, n, v, 1., .78, .16) + vC.rgb * .10)), a);
       #endif
     }`, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, ...(marks ? { defines: { MARKS: 1 }, extra: { marks: { value: marks } } } : {}) });
-  const dabs = o => o.person ? 7 : 3;
+  const dabs = o => o.person ? 7 : 3, GLASS_AT = '.18';
   const toy = (o = {}) => make( `
     #include <common>
     #include <skinning_pars_vertex>
@@ -331,8 +331,8 @@ const Look = (() => {
       #ifdef DOUBLE_SIDED
         if (!gl_FrontFacing) n = -n;
       #endif
-      #ifdef PERSON                                       // veil: how far he is gone (x), and whether whoever looks is allowed to see where he is (y): then his outline stays, like glass
-        if (veil.x > 0.) { float stays = mix(1., veil.y * (.10 + .84 * pow(1. - max(dot(n, v), 0.), 1.5)), veil.x); if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) >= stays) discard; }
+      #ifdef PERSON                                       // veil: how far he is gone (x), and whether whoever looks is on his side (y): then only his outline stays. To anybody else he turns into glass (cloak, below)
+        if (veil.x > 0. && veil.y > .5) { float stays = mix(1., .10 + .84 * pow(1. - max(dot(n, v), 0.), 1.5), veil.x); if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) >= stays) discard; }
       #endif
       #ifdef PICTURE
         vec4 pic = texture2D(picture, vUv); gloss = .22;
@@ -381,6 +381,7 @@ const Look = (() => {
       c += rimCol * safe * (.25 + pow(1. - max(dot(n, v), 0.), 1.6) * 1.6);
       #ifdef PERSON
         c = mix(c, c * .35 + rimCol * .55 + .12, veil.x * veil.y * .75);
+        c = mix(c, rimCol * (.30 + 1.5 * pow(1. - max(dot(n, v), 0.), 1.5)) * (1. - .45 * night), (1. - veil.y) * smoothstep(0., ${GLASS_AT}, veil.x));      // on his way to glass: first he lights up in his own color. From there on cloak draws him
       #endif
       #if defined(PICTURE) && !defined(FILLED)
         gl_FragColor = vec4(show(mist(c)), pic.a);
@@ -393,6 +394,36 @@ const Look = (() => {
     transparent: !!o.picture && !o.filled, side: o.both ? THREE.DoubleSide : THREE.FrontSide,
     ...(o.picture && !o.filled ? { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 } : {}),
   });
+  const seen = { value: null }, real = { value: 1 }; let stamp = -1, tried = false, origin = null;
+  function behind(R) {
+    if (!real.value || R.getRenderTarget() || R.info.render.frame === stamp) return; const cv = R.domElement, gl = R.getContext(), t = seen.value;
+    if (!t || t.image.width !== cv.width || t.image.height !== cv.height) { t?.dispose(); const n = new THREE.FramebufferTexture(cv.width, cv.height); n.magFilter = n.minFilter = THREE.LinearFilter; n.generateMipmaps = false; seen.value = n; }
+    if (!tried) gl.getError(); R.copyFramebufferToTexture(origin ||= new THREE.Vector2(), seen.value); if (!tried) { tried = true; if (gl.getError()) { real.value = 0; return; } } stamp = R.info.render.frame;
+  }
+  const cloak = share => make( `
+    #include <common>
+    #include <skinning_pars_vertex>
+    varying vec3 vP, vN, vNv; varying vec2 vBend;
+    void main() { vec3 objectNormal = normal, transformed = position;
+      #include <skinbase_vertex>
+      #include <skinnormal_vertex>
+      #include <skinning_vertex>
+      vec4 w = modelMatrix * vec4(transformed, 1.); vP = w.xyz; vN = mat3(modelMatrix) * objectNormal; vNv = mat3(viewMatrix) * vN; gl_Position = projectionMatrix * viewMatrix * w;
+      vBend = vec2(projectionMatrix[0][0], projectionMatrix[1][1]) * .5 / max(gl_Position.w, .3); }`,  `
+    varying vec3 vN, vNv; varying vec2 vBend; uniform sampler2D view; uniform float real, faint; uniform vec2 veil; uniform vec3 rimCol; uniform vec4 how, glassy;
+    void main() {
+      vec3 n = normalize(vN), v = normalize(cameraPosition - vP); float ndv = max(dot(n, v), 0.), edge = pow(1. - ndv, 1.5);
+      float flick = .72 + .28 * sin(time * 53. + vP.y * 37.) * sin(time * 31.7 - vP.y * 11.), lit = max(1. - smoothstep(${GLASS_AT}, .9, veil.x), how.x * flick);
+      vec3 glow = show(mist(rimCol * (.30 + 1.5 * edge) * (1. - .45 * night))), c = glow;
+      if (real > .5) {
+        vec2 at = gl_FragCoord.xy / vec2(textureSize(view, 0)), dir = normalize(vNv).xy; float wob = soft(vP.xy * 6. + vec2(time * .9, -time * 1.4)) + soft(vP.zy * 6.7 - vec2(time * 1.1, time * .8)) - 1.;
+        vec2 off = (dir * (glassy.y + edge) + vec2(wob, -wob) * .30) * glassy.x * (1. + glassy.z * how.y) * vBend;
+        c = vec3(texture2D(view, clamp(at + off * 1.10, .001, .999)).r, texture2D(view, clamp(at + off, .001, .999)).g, texture2D(view, clamp(at + off * .90, .001, .999)).b);
+        c += glassy.w * (pow(1. - ndv, 3.) * show(mirror(v, n, 3.)) * (1. - .85 * night) + pow(1. - ndv, 2.5) * vec3(.16, .20, .27) * night);      // what a glass catches of the sky, along his outline. At night, of the moon: without that nobody could find him at all
+        c += pow(1. - ndv, 2.) * faint * vec3(.20, .25, .22) * (1. - smoothstep(.06, .42, dot(c, vec3(.3, .6, .1)))) * (1. - night);      // and by day, in the thick of the jungle, there is no sky to catch either: a faint light of its own, only where it is dark behind him
+      } else if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) >= max(lit, .04 + .30 * edge * edge)) discard;
+      gl_FragColor = vec4(mix(c, glow, lit), 1.);
+    }`, { transparent: true, blending: THREE.NoBlending, extra: { view: seen, real, faint: { value: GIFT.glass.faint }, veil: share.veil, rimCol: share.rimCol, how: { value: new THREE.Vector4(0, 0, 0, 0) }, glassy: { value: new THREE.Vector4(GIFT.glass.bend, GIFT.glass.middle, GIFT.glass.stir, GIFT.glass.shine) } } });
   const glass = (col = [.55, .85, .9], base = .10) => make( `
     #include <common>
     #include <skinning_pars_vertex>
@@ -544,5 +575,5 @@ const Look = (() => {
     desk.add(thing); thing.visible = true; R.setRenderTarget(film); R.setClearColor(back, 1); R.clear(); R.render(desk, lens); R.readRenderTargetPixels(film, 0, 0, W, H, px); R.setRenderTarget(null); R.setClearColor(old, oldA); desk.remove(thing); if (home) home.add(thing); thing.visible = seen; film.dispose(); dark?.();
     return sheet(W, H, c => { const im = c.createImageData(W, H); for (let j = 0; j < H; j++) im.data.set(px.subarray((H - 1 - j) * W * 4, (H - j) * W * 4), j * W * 4); for (let i = 3; i < im.data.length; i += 4) im.data[i] = 255; c.putImageData(im, 0, 0); });
   }
-  return { U, COLORS, day, glows, lamps, shine, make, solid, leaf, net, ground, paint, toy, glass, water, falls, shaft, heavens, specks, halo, bakeSun, bakeMirror, blankMirror, snap, set lights(l) { lights = l; }, get lights() { return lights; }, set daylight(f) { daylight = f; } };
+  return { U, COLORS, day, glows, lamps, shine, make, solid, leaf, net, ground, paint, toy, glass, cloak, behind, GLASS_AT: +GLASS_AT, get bends() { return !!real.value; }, water, falls, shaft, heavens, specks, halo, bakeSun, bakeMirror, blankMirror, snap, set lights(l) { lights = l; }, get lights() { return lights; }, set daylight(f) { daylight = f; } };
 })();

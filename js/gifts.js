@@ -5,10 +5,12 @@ const Gifts = (() => {
   const PATIENCE = 6;
   const SPACE = [.5, .85, 1.5], GOLD = [2, 1.7, .7], SKY = [1.5, 1.6, 1.8];
   const WORDS = {
-    hole:  { name: 'Space hole', got: ['Space hole! ', 'You can jump through space.'], keys: 'Press T to go.', pad: 'Press RB to go.', touch: 'Tap the spiral to go.', other: ' can jump through space!', gone: 'No more space holes. Find another star!' },
-    fly:   { name: 'Fly', got: ['You can fly! ', ''], keys: 'Press T, or jump twice.', pad: 'Press RB, or jump twice.', touch: 'Tap the wing, or jump twice.', other: ' can fly!', gone: 'No more flying. Find another star!' },
-    ghost: { name: 'Invisible', got: ['You’re invisible! ', 'And you can still shoot.'], keys: '', pad: '', touch: '', other: ' is invisible!', gone: 'Everybody can see you again.' },
+    hole:  { name: 'Space hole', got: ['Space hole! ', 'You can jump through space.'], keys: 'Press T to go.', pad: 'Press RB to go.', touch: 'Tap the spiral to go.', other: ' can jump through space!', gone: 'No more space holes' },
+    fly:   { name: 'Fly', got: ['You can fly! ', ''], keys: 'Press T, or jump twice.', pad: 'Press RB, or jump twice.', touch: 'Tap the wing, or jump twice.', other: ' can fly!', gone: 'No more flying' },
+    ghost: { name: 'Glass', got: ['You’re like glass! ', 'Hard to see, and you can still shoot.'], keys: '', pad: '', touch: '', other: ' turned to glass!', gone: 'Everybody can see you again.', whole: true },
   };
+  const goneWord = kind => { const W = WORDS[kind]; return W.whole ? W.gone : W.gone + (GIFT.each ? ' this round.' : '. Find another star!'); };
+  const may = f => !GIFT.each || (f.had || 0) < GIFT.each, takers = () => GIFT.each ? Game.fighters.filter(f => !f.gone && !f.out && may(f)).length : 99;
   const kindOf = f => f.guy.gift, can = (f, kind) => f.gift > 0 && kindOf(f) === kind && !f.out && !f.gone && !f.down, paintOf = f => [f.name, mixHex(f.guy.paint, '#ffffff', .30)];
   const foes = f => Horde.on ? Pack.list.filter(a => !a.beat) : Game.fighters.filter(o => o !== f && !o.out && !o.gone);
   function starShape() {
@@ -34,31 +36,32 @@ const Gifts = (() => {
   }
   const skies = new Map(); function sky(i) { const A = Paths.all(); let s = skies.get(A.X); if (!s) skies.set(A.X, s = new Uint8Array(Paths.count)); return (s[i] ||= Touch.ray(A.X[i], A.Y[i] + .9, A.Z[i], 0, 1, 0, 16) ? 2 : 1) === 1; }
   const dry = p => p.y > seaAt(p.x, p.z, p.y) + .12 && !Pits.at(p.x, p.z, 1.5) && !Goods.inCamp(p, 5.5), off = (p, list, far) => list.every(o => Math.hypot(o.x - p.x, o.z - p.z) > far);
-  function place() {
+  function place(more = [], far = GIFT.far, strict = 0) {
     const ok = Paths.easy(), [hx, hz] = Here.HEART, out = l => l.filter(o => !o.gone), team = Game.fighters.filter(f => !f.gone && !f.out).map(f => f.body);
-    for (let k = 0; k < 160; k++) {
-      const a = any(0, TAU), d = Math.sqrt(rnd()) * Here.ROAM * 1.05, x = hx * .5 + Math.cos(a) * d, z = hz * .5 + Math.sin(a) * d, i = Paths.near(x, someFloor(x, z, rnd), z); if (i < 0 || !ok[i]) continue; const p = Paths.spot(i); if (Math.hypot(p.x - x, p.z - z) > 2 || !dry(p) || !sky(i)) continue;
-      if (off(p, team, k < 110 ? GIFT.far : 5) && off(p, out(stars), 18) && off(p, out(Game.hidden), 3) && (!Horde.on || off(p, out(Goods.items), 2.5)) && (k > 90 || Here.ROADS.toRoad(p.x, p.z) < 9)) return p;
+    for (let k = 0; k < (strict || 160); k++) {
+      const near = !strict && k >= 110, a = any(0, TAU), d = Math.sqrt(rnd()) * Here.ROAM * 1.05, x = hx * .5 + Math.cos(a) * d, z = hz * .5 + Math.sin(a) * d, i = Paths.near(x, someFloor(x, z, rnd), z); if (i < 0 || !ok[i]) continue; const p = Paths.spot(i); if (Math.hypot(p.x - x, p.z - z) > 2 || !dry(p) || !sky(i)) continue;
+      if (off(p, team, near ? 5 : far) && off(p, out(stars), 18) && off(p, out(Game.hidden), 3) && (!Horde.on || off(p, out(Goods.items), 2.5)) && more.every(([l, d]) => off(p, out(l), near ? 3 : d)) && (k > 90 || Here.ROADS.toRoad(p.x, p.z) < 9)) return p;
     } return null;
   }
   const burst = (x, y, z, n, col, v = 2.4) => { for (let i = 0; i < n; i++) { const a = any(0, TAU), b = any(-.6, 1), q = any(.3, 1) * v; Paint.speck(x, y, z, Math.cos(a) * q, b * q, Math.sin(a) * q, Array.isArray(col[0]) ? col[i % col.length] : col, any(.04, .10), any(.5, 1.1), 0, { g: -.2, d: 2, a: 1 }); } };
-  function put(s) { const p = place(); if (!p) { s.back = 2; return; } lay(s, p.x, p.y, p.z); if (Net.host) Net.star(s); }
-  function lay(s, x, y, z) { s.put(x, y, z); burst(x, y + 1, z, 16, GOLD); Sound.play.star?.(x, z); if (!said.out) { said.out = true; Screen.say([['A gold star! ', '#FFD23F'], 'Find it, and you get your own special power.'], 3.6); } }
+  function put(s) { const p = place([[MedKits.kits, 3]]); if (!p) { s.back = 2; return; } lay(s, p.x, p.y, p.z); if (Net.host) Net.star(s); }
+  function lay(s, x, y, z) { s.put(x, y, z); burst(x, y + 1, z, 16, GOLD); Sound.play.star?.(x, z); if (!said.out) { said.out = true; Screen.say([['A gold star! ', '#FFD23F'], GIFT.each === 1 ? 'Find it for your own special power. You get it once a round.' : 'Find it, and you get your own special power.'], 3.6); } }
+  function fizzle(s) { burst(s.x, s.y + 1, s.z, 10, GOLD); s.hide(GIFT.back + any(0, 5)); }
   function take(f, s) { if (Net.host) Net.star(s, f); grab(f, s); }
   function grab(f, s) { const { x, y, z } = s; s.hide(GIFT.back + any(0, 5)); burst(x, y + 1, z, 30, GUYS.map(g => Mold.lin(g.paint).slice()), 3.4); give(f); }
   function give(f, secs = GIFT.secs) {
-    const you = Game.you, kind = kindOf(f), W = WORDS[kind]; if (!kind) return; f.gift = secs; f.gaveStar = Game.time; f.giftWait = 0; f.plan = any(.8, 2.2); f.sinks = 0; f.unseen = kind === 'ghost';
+    const you = Game.you, kind = kindOf(f), W = WORDS[kind]; if (!kind) return; f.gift = secs; f.had = (f.had || 0) + 1; f.gaveStar = Game.time; f.giftWait = 0; f.plan = any(.8, 2.2); f.sinks = 0; f.unseen = kind === 'ghost';
     if (f === you) { const k = Controls.kind, how = W[k] || ''; Sound.play.gift?.(); if (kind === 'ghost') Sound.play.vanish?.(); Screen.say([[W.got[0], '#FFD23F'], [W.got[1], how].filter(Boolean).join(' ')], 4.2); tips = 0; Controls.rumble(.4); }
     else { Sound.play.gift?.(f.body.x, f.body.z); if (kind === 'ghost') Sound.play.vanish?.(f.body.x, f.body.z); Screen.say([paintOf(f), W.other], 2.4); }
     Game.log?.('gift', f.name, kind);
   }
   function lose(f) {
     const mine = f === Game.you, seen = !f.unseen, up = f.flies || f.perch; f.gift = 0; f.unseen = false; if (!seen) Sound.play.appear?.(mine ? null : f.body.x, f.body.z); else if (mine) Sound.play.powerEnd();
-    if (up && !f.net && !f.sinks) { f.sinks = .001; f.lands = false; f.goal = null; } if (mine && live && !f.out && !f.down) Screen.say([up ? 'Time’s up! Down you go.' : WORDS[kindOf(f)].gone], 2);
+    if (up && !f.net && !f.sinks) { f.sinks = .001; f.lands = false; f.goal = null; } if (mine && live && !f.out && !f.down) Screen.say([up ? 'Time’s up! Down you go.' : goneWord(kindOf(f))], 2);
   }
-  function drop(f) { Object.assign(f, { gift: 0, unseen: false, veil: 0, flies: false, lands: false, sinks: 0, warp: 0, goal: null, lean: 0, bank: 0, rush: 0 }); f.person.share.veil.value.set(0, 0); for (const k in f.guns) f.guns[k].veil.x = 0; if (f === Game.you) Hands.veil = 0; else { f.shown = true; f.person.group.visible = true; } if (!f.perch && !f.net) f.body.on = false; hud(); }
-  function clean(f) { Object.assign(f, blank()); f.person.share.veil.value.set(0, 0); if (f === Game.you) Hands.veil = 0; for (const k in f.guns) f.guns[k].veil.x = 0; }
-  const blank = () => ({ gift: 0, giftWait: 0, gaveStar: -9, unseen: false, veil: 0, shown: true, flies: false, perch: false, lands: false, sinks: 0, aloft: 0, warp: 0, to: null, goal: null, lookFor: 0, lean: 0, bank: 0, rush: 0, plan: 0, high: 0, stall: 0, hop: 0, hops: 1, sore: false, wasY: null, wasYaw: 0, climb: 0, check: 0 });
+  function drop(f) { Object.assign(f, { gift: 0, unseen: false, veil: 0, flies: false, lands: false, sinks: 0, warp: 0, goal: null, lean: 0, bank: 0, rush: 0 }); f.person.share.veil.value.set(0, 0); f.person.cloak(false); for (const k in f.guns) f.guns[k].veil.x = 0; if (f === Game.you) Hands.veil = 0; else { f.shown = true; f.person.group.visible = true; } if (!f.perch && !f.net) f.body.on = false; hud(); }
+  function clean(f) { Object.assign(f, blank()); f.person.share.veil.value.set(0, 0); f.person.cloak(false); if (f === Game.you) Hands.veil = 0; for (const k in f.guns) f.guns[k].veil.x = 0; }
+  const blank = () => ({ gift: 0, had: 0, giftWait: 0, gaveStar: -9, unseen: false, veil: 0, spark: 0, stir: 0, shown: true, flies: false, perch: false, lands: false, sinks: 0, aloft: 0, warp: 0, to: null, goal: null, lookFor: 0, lean: 0, bank: 0, rush: 0, plan: 0, high: 0, stall: 0, hop: 0, hops: 1, sore: false, wasY: null, wasYaw: 0, climb: 0, check: 0 });
   const C = { x: 0, y: 0, z: 0 }, Q = { x: 0, y: 0, z: 0 };
   function closest(p, o, x, y, z) {
     const ax = p[o], ay = p[o + 1], az = p[o + 2], bx = p[o + 3] - ax, by = p[o + 4] - ay, bz = p[o + 5] - az, cx = p[o + 6] - ax, cy = p[o + 7] - ay, cz = p[o + 8] - az, px = x - ax, py = y - ay, pz = z - az, d1 = bx * px + by * py + bz * pz, d2 = cx * px + cy * py + cz * pz; let u = 0, v = 0;
@@ -117,7 +120,7 @@ const Gifts = (() => {
   function elsewhere(f) {
     const ok = Paths.easy(), b = f.body, them = foes(f).map(o => o.body); for (let k = 0; k < 300; k++) { const i = Math.floor(rnd() * Paths.count); if (!ok[i] || Here.DECKS && can(f, 'fly') && !sky(i)) continue; const p = Paths.spot(i); if (Math.hypot(p.x - b.x, p.z - b.z) < GIFT.hole.far || !dry(p) || !off(p, them, k < 200 ? 9 : 5) || Math.hypot(p.x - Here.HEART[0], p.z - Here.HEART[1]) > Here.ROAM * 1.5) continue; p.yaw = open(p); return p; } return null;
   }
-  function open(p) { const to = Math.atan2(Here.MIDDLE[0] - p.x, Here.MIDDLE[1] - p.z); let best = to, most = -1; for (let i = 0; i < 12; i++) { const a = to + i / 12 * TAU, h = Touch.ray(p.x, p.y + 1.5, p.z, Math.sin(a), 0, Math.cos(a), 18), s = (h ? h.t : 18) + 5 * Math.cos(a - to); if (s > most) { most = s; best = a; } } return best; }
+  function open(p) { const to = Math.atan2(Here.MIDDLE[0] - p.x, Here.MIDDLE[1] - p.z); let best = to, most = -1; for (let i = 0; i < 24; i++) { const a = to + i / 24 * TAU, see = y => { const h = Touch.ray(p.x, p.y + y, p.z, Math.sin(a), 0, Math.cos(a), 18); return h ? h.t : 18; }, far = Math.min(see(1.5), see(1.65)), s = far + (far > 3 ? 5 * Math.cos(a - to) : 0); if (s > most) { most = s; best = a; } } return best; }
   function warp(f, from, to) {
     f.warp = .001; f.to = to; f.safe = Math.max(f.safe, LONG + .5); f.goal = null; tear(from[0], from[1], from[2], 0, .78); tear(to.x - Math.sin(to.yaw) * .5, to.y + 1.15, to.z - Math.cos(to.yaw) * .5, HALF - .26, 1.25); const mine = f === Game.you; Sound.play.hole?.(mine ? null : from[0], from[2]); if (!mine) Sound.play.hole?.(to.x, to.z); else { Controls.rumble(.5); Controls.duck = false; }
     for (let i = 0; i < 26; i++) { const a = any(0, TAU), r = any(.8, 1.7), x = Math.cos(a) * r, y = Math.sin(a) * r, s = Math.sin(f.yaw), o = Math.cos(f.yaw); Paint.speck(from[0] - o * x, from[1] + y, from[2] + s * x, o * x * 2.2, -y * 2.2, -s * x * 2.2, i % 3 ? SPACE.map(v => v * 1.4) : [2, 2, 2], any(.03, .07), any(.3, .5), 0, { g: 0, d: .4, a: 1 }); }
@@ -176,12 +179,15 @@ const Gifts = (() => {
       }`, { transparent: true, depthTest: false, depthWrite: false, extra: { outer: { value: 0 }, inner: { value: 0 }, aspect: { value: 1 }, seed: { value: 1 }, rush: { value: calmer ? .1 : .5 } } }); quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); quad.frustumCulled = false; flat.add(quad); eye = new THREE.Camera();
   }
   function draw(R) { const f = Game.you, t = f ? f.warp : 0; if (!(t > 0)) return; screen(); const u = mat.uniforms, far = Math.hypot(Game.cam.aspect, 1) * 1.45; u.aspect.value = Game.cam.aspect; u.outer.value = t < .08 ? 0 : .10 + far * clamp((t - .08) / (HALF - .14)) ** 2.4; u.inner.value = t < HALF + .03 ? 0 : far * clamp((t - HALF - .03) / (LONG - HALF - .05)) ** 1.9; R.render(flat, eye); }
-  function warm(R) { screen(); R.compile(flat, eye); }
+  function warm(R) {
+    screen(); R.compile(flat, eye);
+    for (const f of Game.fighters) if (kindOf(f) === 'ghost') { const P = f.person, g = P.group, home = g.parent, tmp = new THREE.Scene(); P.cloak(true); tmp.add(g); R.compile(tmp, Game.cam); home?.add(g); P.cloak(false); }
+  }
   function press() {
     const f = Game.you; if (!live || !f || Game.state !== 'play' || Game.soft || f.out || f.down || f.net || Game.zapped.some(q => q.f === f)) return false; if (f.warp > 0 || f.sinks) return true; if (f.flies) { if (f.aloft > .4) f.lands = !f.lands; return true; }
     if (f.perch || can(f, 'fly')) { if (!can(f, 'fly')) return true; up(f); return true; } if (!can(f, 'hole')) return false; if (f.giftWait > 0) return true; if (!go(f)) Sound.play.dry(); return true;
   }
-  function forBrain(br) { const f = br.me, b = f.body; if (!live || f.gift > 4) return null; let best = null, bd = (20 + br.lv.see * .5) * Here.ROAM / 40; for (const s of stars) { const c = s.claimed; if (s.gone || s.born < 4 || c && c !== br && c.me.brain === c && c.state === 'fetch') continue; const d = Math.hypot(s.x - b.x, s.z - b.z); if (d < bd) { bd = d; best = s; } } return best && rnd() < br.lv.star ? best : null; }
+  function forBrain(br) { const f = br.me, b = f.body; if (!live || f.gift > 4 || !may(f)) return null; let best = null, bd = (20 + br.lv.see * .5) * Here.ROAM / 40; for (const s of stars) { const c = s.claimed; if (s.gone || s.born < 4 || c && c !== br && c.me.brain === c && c.state === 'fetch') continue; const d = Math.hypot(s.x - b.x, s.z - b.z); if (d < bd) { bd = d; best = s; } } return best && rnd() < br.lv.star ? best : null; }
   function mind(f, dt) {
     if (!(f.gift > 0) || f.out || f.down) return; f.plan -= dt; const sore = f.flinch > .7, hurt = sore && !f.sore && rnd() < f.brain.lv.star; f.sore = sore; if (can(f, 'hole')) { if (f.giftWait <= 0 && !f.warp && (f.plan < 0 || hurt)) { f.plan = any(6, 11); go(f); } }
     else if (can(f, 'fly') && !f.flies && f.gift > 3 && (f.plan < 0 || hurt) && (!Here.DECKS || sky(Paths.near(f.body.x, f.body.y, f.body.z)))) { const to = elsewhere(f); f.plan = any(6, 12); if (!to) return; up(f); f.goal = to; f.high = any(5, 8.5); f.stall = 0; }
@@ -198,9 +204,14 @@ const Gifts = (() => {
   function over() { live = false; for (const s of stars) s.hide(0); for (const h of holes) h.shut(); for (const f of Game.fighters) clean(f); hud(); }
   function step(dt) {
     const G = Game, you = G.you, t = G.time, eye = G.cam.position, play = G.state === 'play'; if (live && (G.state === 'over' || Horde.on && Horde.calm)) calm(); let near = 1e9, hum = null;
+    const mine = live && play && !guest, free = mine ? takers() : 99; let lying = stars.filter(s => !s.gone).length;
     for (const s of stars) {
-      if (s.gone) { if (live && play && !guest && s.i < want && (s.back -= dt) < 0) put(s); continue; } s.tick(dt, eye, t); const d = Math.hypot(s.x - eye.x, s.z - eye.z); if (d < near) { near = d; hum = s; }
-      if (live && play && !guest && s.born > .3) for (const f of G.fighters) if (!s.gone && !f.out && !f.gone && !f.down && !(f.warp > 0) && Math.hypot(s.x - f.body.x, s.z - f.body.z) < 1.25 && Math.abs(s.y - f.body.y) < 1.7) take(f, s);
+      if (s.gone) { if (mine && s.i < want && (s.back -= dt) < 0 && lying < free) { put(s); if (!s.gone) lying++; } continue; }
+      if (mine && lying > free && s.born > .6) { fizzle(s); lying--; if (Net.host) Net.star(s, null, true); continue; }
+      s.tick(dt, eye, t); const d = Math.hypot(s.x - eye.x, s.z - eye.z); if (d < near) { near = d; hum = s; }
+      const at = f => !s.gone && !f.out && !f.gone && !f.down && !(f.warp > 0) && Math.hypot(s.x - f.body.x, s.z - f.body.z) < 1.25 && Math.abs(s.y - f.body.y) < 1.7;
+      if (mine && s.born > .3) for (const f of G.fighters) if (at(f) && may(f)) take(f, s);
+      if (live && play && you && !s.gone && !may(you) && !(you.gift > 0) && at(you) && !(said.had > t - 8)) { said.had = t; Screen.say([['You have had your power this round. ', '#FFD23F'], 'This star is for somebody else.'], 2.6); }
     }
     if (hum && near < 15 && (humIn -= dt) < 0) { humIn = 1.9; Sound.play.hum(hum.x, hum.z); } for (const h of holes) h.tick(dt);
     for (const f of G.fighters) { if (f.gone) continue; if (f.warp > 0) through(f, dt); if (play && f.gift > 0) { const was = f.gift; f.gift = Math.max(f.net ? .01 : 0, f.gift - dt); f.giftWait = Math.max(0, f.giftWait - dt); if (f === you) for (const n of [3, 2, 1]) if (was > n && f.gift <= n) Sound.play.tick?.(); if (f.gift <= 0 || f.out) lose(f); } body(f, dt, you); } hud();
@@ -209,10 +220,13 @@ const Gifts = (() => {
     const b = f.body, P = f.person; if (dt > 0) { f.climb = damp(f.climb, clamp((b.y - (f.wasY ?? b.y)) / dt, -9, 9), 10, dt); f.wasY = b.y; } const s = Math.sin(f.yaw), o = Math.cos(f.yaw), vf = b.vx * s + b.vz * o, vl = b.vx * o - b.vz * s, all = Math.hypot(b.vx, b.vz, f.climb), spin = dt > 0 ? turn(f.wasYaw, f.yaw) / dt : 0; f.wasYaw = f.yaw;
     f.rush = damp(f.rush, f.flies ? smooth(2, 7, all) : 0, 6, dt); f.lean = damp(f.lean, f.flies ? clamp(Math.atan2(Math.max(0, vf), Math.max(.01, f.climb * .8)) * f.rush, 0, 1.28) : 0, 6, dt); f.bank = damp(f.bank, f.flies ? clamp(-spin * .16 - vl * .045, -.5, .5) : 0, 5, dt); if (f.lean < .001) f.lean = 0;
     if (f.flies && all > 3.5 && rnd() < dt * 34) Paint.speck(b.x + any(-.2, .2), b.y + .7 + any(-.3, .3), b.z + any(-.2, .2), b.vx * .15, any(-.4, .1), b.vz * .15, rnd() < .5 ? f.color : SKY, any(.05, .11), any(.5, .9), 0, { g: 0, d: 1.4, a: .8 });
-    const friend = f === you || Horde.on, to = f.unseen ? 1 - .5 * clamp(f.flinch * 1.5) : 0; f.veil = Math.abs(f.veil - to) < .004 ? to : damp(f.veil, to, f.veil < to ? 6 : 11, dt); P.share.veil.value.set(f.veil, friend ? 1 : 0); if (f === you) { Hands.veil = f.veil; return; }
-    const show = !(f.veil > .965 && !friend) && !(f.warp > IN && f.warp < OUT); if (show !== f.shown) { f.shown = show; P.group.visible = show; } if (P.gun) { P.gun.veil.x = f.veil; P.gun.veil.y = friend ? 1 : 0; }
+    const friend = f === you || Horde.on || f === Game.watching, to = f.unseen ? 1 - .5 * clamp(f.flinch * 1.5) : 0; f.veil = Math.abs(f.veil - to) < .004 ? to : damp(f.veil, to, f.veil < to ? 6 : 11, dt); P.share.veil.value.set(f.veil, friend ? 1 : 0); if (f === you) { Hands.veil = f.veil; P.cloak(false); return; }
+    const glass = !friend && f.veil > Look.GLASS_AT; P.cloak(glass); if (glass) { f.spark = Math.max(f.flinch > .02 ? clamp(f.flinch * 1.5) : 0, f.spark - dt / GIFT.glass.spark, 0); f.stir = damp(f.stir, clamp(Math.max(Math.hypot(b.vx, b.vz, f.climb) / 5, f.lastShot < .45 ? 1 : 0)), 5, dt); P.glassy.uniforms.how.value.set(f.spark, f.stir, 0, 0); } else f.spark = f.stir = 0;
+    const show = !(f.warp > IN && f.warp < OUT) && !(glass && !inSight(f)); if (show !== f.shown) { f.shown = show; P.group.visible = show; } if (P.gun) { P.gun.veil.x = f.veil; P.gun.veil.y = friend ? 1 : 0; }
   }
-  const dark = f => f.warp > IN && f.warp < OUT ? 0 : f.veil > .01 ? (f === Game.you || Horde.on ? lerp(1, .35, f.veil) : 1 - f.veil) : 1;
+  const sight = new THREE.Frustum(), ball = new THREE.Sphere(V3(), 2), M4 = new THREE.Matrix4();
+  function inSight(f) { const c = Game.cam; f.middle(ball.center); if (ball.center.distanceTo(c.position) > GIFT.glass.far) return false; sight.setFromProjectionMatrix(M4.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)); return sight.intersectsSphere(ball); }
+  const dark = f => f.warp > IN && f.warp < OUT ? 0 : f.veil > .01 ? lerp(1, f === Game.you || Horde.on ? .35 : GIFT.glass.shadow, f.veil) : 1;
   const ICON = { hole: 'M11.500 12a1 1 0 0 1 2 0a3 3 0 0 1-6 0a5 5 0 0 1 10 0a7 7 0 0 1-14 0a9 9 0 0 1 9-9', fly: 'M2.500 9.500C7 10.500 9.500 8 12 4.500c.700 3.500 3.500 5 9.500 4.500-1.500 1.600-2.700 2.300-4.200 2.700 1 .300 1.900.300 3 .100-1.400 1.700-3 2.500-4.800 2.700.700.400 1.400.600 2.300.600-2.300 2.400-6 2.900-9 1.400C6 15 4 12.500 2.500 9.500zM8 16.500 5.500 20.500', ghost: 'M3 12c2.500-4.300 5.500-6.500 9-6.500s6.500 2.200 9 6.500c-2.500 4.300-5.500 6.500-9 6.500S5.500 16.300 3 12zM9.300 12a2.700 2.700 0 1 0 5.400 0a2.700 2.700 0 0 0-5.400 0M4.500 19.500l15-15' }; let was = '', wide = -1;
   function hud() {
     const f = Game.you, el = Screen.$('gift'); if (!el) return; const has = !!f && f.gift > 0 && !f.out && ['play', 'pause', 'over'].includes(Game.state), kind = has ? kindOf(f) : '', k = Controls.kind, key = kind && kind !== 'ghost' ? { keys: 'T', pad: 'RB' }[k] || '' : '', now = has ? kind + key + (f.flies ? 'up' : '') : '';
@@ -225,9 +239,9 @@ const Gifts = (() => {
   const about = f => Math.ceil(Math.max(0, f.gift) * 10) * 8 + (f.flies ? 1 : 0) + (f.perch ? 2 : 0) + (f.sinks ? 4 : 0);
   function heed(f, n = 0) {
     const left = (n >> 3) / 10, up = !!(n & 1), b = f.body; if (up && !f.flies) Sound.play.whoosh?.(b.x, b.z); if (!up && f.flies) Sound.play.land(b.x, b.z, .6); f.flies = up; f.perch = !!(n & 2); if (left <= 0 && Game.time - f.gaveStar < 1.2) return;
-    if (left > 0) { f.gift = left; f.unseen = kindOf(f) === 'ghost'; } else if (f.gift > 0) lose(f);
+    if (left > 0) { f.gift = left; f.had ||= 1; f.unseen = kindOf(f) === 'ghost'; } else if (f.gift > 0) lose(f);
   }
-  const told = (i, x, y, z) => { if (live && stars[i]) lay(stars[i], x, y, z); }, got = (i, slot) => { if (live && stars[i] && Game.fighters[slot]) grab(Game.fighters[slot], stars[i]); };
+  const told = (i, x, y, z) => { if (live && stars[i]) lay(stars[i], x, y, z); }, got = (i, slot) => { if (!live || !stars[i]) return; if (Game.fighters[slot]) grab(Game.fighters[slot], stars[i]); else if (!stars[i].gone) fizzle(stars[i]); };
   function build(S) { if (stars.length) return; scene = S; const shape = starShape(), gold = Look.toy({ rim: .55, rimCol: [1.3, 1.1, .6], glow: .42 }), bead = GUYS.map(g => { const m = new Mold(); m.add(SHAPE.ball(.045, 16, 12), null, mixHex(g.paint, '#ffffff', .15), { gloss: .6 }); return { shape: m.geometry(), look: Look.toy({ rim: .5, rimCol: [1, 1, 1], glow: 1.5 }) }; }); for (let i = 0; i < Math.max(GIFT.out.match, ...GIFT.out.horde); i++) stars.push(new Star(i, shape, gold, bead)); for (let i = 0; i < 6; i++) holes.push(new Hole()); }
-  return { build, warm, begin, again, over, step, draw, press, moves, carries, forBrain, give, lose, drop, clean, blank, pings, hides, dark, lights, about, heed, told, got, warp, up, land, below, nearest, elsewhere, place, glide, lay, nearTri: (p, o, x, y, z) => { closest(p, o, x, y, z); return Math.hypot(x - C.x, y - C.y, z - C.z); }, WORDS, LONG, HALF, get live() { return live; }, get stars() { return stars; }, get holes() { return holes; }, get wind() { const f = Game.you; return f && f.flies ? .25 + .75 * f.rush : 0; }, get tilt() { const f = Game.you; return f && !calmer ? f.bank * -.34 : 0; }, get fast() { const f = Game.you; return f ? f.rush : 0; }, calmer, set seed(n) { rnd = seeded(n); } };
+  return { build, warm, begin, again, over, step, draw, press, moves, carries, forBrain, give, lose, drop, clean, blank, may, pings, hides, dark, lights, about, heed, told, got, warp, up, land, below, nearest, elsewhere, place, glide, lay, nearTri: (p, o, x, y, z) => { closest(p, o, x, y, z); return Math.hypot(x - C.x, y - C.y, z - C.z); }, WORDS, LONG, HALF, get live() { return live; }, get stars() { return stars; }, get holes() { return holes; }, get wind() { const f = Game.you; return f && f.flies ? .25 + .75 * f.rush : 0; }, get tilt() { const f = Game.you; return f && !calmer ? f.bank * -.34 : 0; }, get fast() { const f = Game.you; return f ? f.rush : 0; }, calmer, set seed(n) { rnd = seeded(n); } };
 })();
